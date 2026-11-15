@@ -54,16 +54,33 @@ function makeCtx(def) {
     failIf(fn, msg) { ctx.fails.push([fn, msg]); },
     allDead(list) { return ctx.until(() => list.every(a => a.dead)); },
     flagGun(on) { G.flags.missionGunfire = on; },
+    mood(m) { G.audio?.setMood?.(m); },
+    slow(sec) { G.slowT = sec; },
+    sting() { G.audio?.ui('sting'); },
+    chaseCar(car, msgFar, far = 290) { c0fail(ctx, car, msgFar, far); },
   };
   return ctx;
 }
 
 const fmtObj = (n, of) => `(${n}/${of})`;
+function c0fail(c, car, msg, far) { c.failIf(() => { const pp = G.player.vehicle ? G.player.vehicle.pos : G.player.pos; return Math.hypot(pp.x - car.pos.x, pp.z - car.pos.z) > far; }, msg); }
+const BANK = { x: 240, z: 72.5, name: 'Sonapur Co-op Bank' };
+function armour(v, frac = 0.25) { const d = v.damage.bind(v); v.damage = (x, src) => { d(x, src); if (v.hp < 1) v.hp = 1; }; return () => v.hp < v.maxHp * frac; }
+function fleeCar(c, type, x, z, h, ni, nj, dx, dz, o = {}) {
+  const v = c.car(type, x, z, h, o.color || '#15171b'); v.driver = 'ai'; v.noEnter = true; v.hp = v.maxHp = o.hp || 600;
+  v.ai = new RoadDriver(v, ni, nj, dx, dz, { mode: 'flee', cruise: o.cruise || 24 }); return v;
+}
+function bail(c, v, n, weapons = ['smg', 'pistol', 'pistol']) {
+  v.ai = null; v.driver = null; v.speed *= 0.3;
+  const fx = Math.cos(v.heading), fz = -Math.sin(v.heading); const out = [];
+  for (let k = 0; k < n; k++) out.push(c.goon(v.pos.x + fx * (3 + k), v.pos.z + fz * (3 + k) + (k % 2 ? 2 : -2), weapons[k % weapons.length], { alerted: true }));
+  return out;
+}
 
 // ---------------------------------------------------------------- story
 const STORY = [
   {
-    id: 'm1', title: 'Ghar Wapsi', blurb: 'Paanch saal baad Arjun Sonapur lauta hai. Maa aur Riya intezaar kar rahe hain.', at: POI.station, auto: true,
+    id: 'm1', par: 240, title: 'Ghar Wapsi', blurb: 'Paanch saal baad Arjun Sonapur lauta hai. Maa aur Riya intezaar kar rahe hain.', at: POI.station, auto: true,
     async run(c) {
       const P = G.player;
       await c.scene([
@@ -98,7 +115,7 @@ const STORY = [
     },
   },
   {
-    id: 'm2', title: 'Purana Yaar', blurb: 'Kabir ka garage — par Daggun ke aadmi wahan hafta lene aate hain.', at: POI.garage,
+    id: 'm2', mood: 'action', par: 150, title: 'Purana Yaar', blurb: 'Kabir ka garage — par Daggun ke aadmi wahan hafta lene aate hain.', at: POI.garage,
     async run(c) {
       const kab = c.npc('kabir', POI.garage.x + 2, POI.garage.z + 3);
       await c.scene([
@@ -129,7 +146,7 @@ const STORY = [
     },
   },
   {
-    id: 'm3', title: 'Pehla Hisaab', blurb: "Daggun ke aadmi Maa ke tiffin stall pe hafta maang rahe hain.", at: { x: POI.stall.x - 30, z: POI.stall.z - 15 },
+    id: 'm3', mood: 'action', par: 240, title: 'Pehla Hisaab', blurb: "Daggun ke aadmi Maa ke tiffin stall pe hafta maang rahe hain.", at: { x: POI.stall.x - 30, z: POI.stall.z - 15 },
     locked: () => (G.clock < 8 * 60 || G.clock > 21 * 60) ? 'Subah 8 se raat 9 ke beech' : null,
     async run(c) {
       const S = POI.stall;
@@ -177,7 +194,51 @@ const STORY = [
     },
   },
   {
-    id: 'm4', title: 'Sach ki Talaash', blurb: 'Sonapur Times ki reporter Meera ke paas Papa ki maut ka sach hai.', at: POI.times,
+    id: 'h1', mood: 'tension', par: 200, title: 'Hawala Truck', blurb: 'Daggun ka kaala paisa ek bakhtarband van mein sheher paar ja raha hai. Rok lo.', at: { x: POI.garage.x + 22, z: POI.garage.z },
+    async run(c) {
+      const kab = c.npc('kabir', POI.garage.x + 24, POI.garage.z + 2);
+      await c.scene([
+        ['kabir', 'Arjun, kaam ki khabar hai. Har Mangal ko Daggun ka hawala van Purana Bazaar se Kaala Ghoda jaata hai. Bina number plate.'],
+        ['kabir', 'Andar kam se kam das lakh. Agar woh paisa gaya, toh Daggun ke chhote gunde tankhwah ke liye tarsenge.'],
+        ['arjun', 'Matlab uski kamar todni hai. Gaadi de.'],
+        ['kabir', 'Raftaar GT — mera sabse tez baccha. Khurach mat lagana… zyada.'],
+      ], { pos: [POI.garage.x + 30, 2.5, POI.garage.z - 6], look: [POI.garage.x + 24, 1.4, POI.garage.z + 2] });
+      kab.remove();
+      if (!G.player.vehicle) { const car = c.car('sports', POI.garage.x + 30, rp(11) - 3.1, Math.PI / 2, '#101317'); car.owned = true; c.target = { x: car.pos.x, z: car.pos.z }; c.obj('Raftaar GT mein baitho'); const mk = c.marker(car.pos.x, car.pos.z, '#2de2c8'); await c.until(() => !!G.player.vehicle); mk.remove(); }
+      c.mood('chase'); c.sting();
+      const van = fleeCar(c, 'van', rp(13) + 40, rp(11) + 3.1, -Math.PI / 2, 13, 11, -1, 0, { hp: 750, cruise: 23, color: '#2b2e33' });
+      const stopped = armour(van);
+      const esc = [fleeCar(c, 'sedan', rp(13) + 54, rp(11) + 3.1, -Math.PI / 2, 13, 11, -1, 0, { hp: 300, cruise: 23 }), fleeCar(c, 'sedan', rp(13) + 26, rp(11) + 3.1, -Math.PI / 2, 13, 11, -1, 0, { hp: 300, cruise: 24 })];
+      void esc;
+      c.target = van.pos; G.flags.noCops = true; c.flagGun(true);
+      G.ui.banner('', 'VAN DIKH GAYI', 'Peecha karo — takkar maaro ya goli chalao', false, 2.6);
+      const t0 = G.time, lim = 170;
+      c.failIf(() => G.time - t0 > lim, 'Van Kaala Ghoda pahunch gayi');
+      c.chaseCar(van, 'Van nazron se nikal gayi');
+      const tick = setInterval(() => G.ui.timer(lim - (G.time - t0)), 200);
+      try { await c.until(() => { c.obj(`Hawala van ko roko — van: ${Math.round(van.hp / van.maxHp * 100)}%`); return stopped(); }); } finally { clearInterval(tick); G.ui.timer(null); }
+      c.fails.length = 0; c.slow(1.2); c.mood('action');
+      const g = bail(c, van, 3);
+      G.ui.toast('Van ruk gayi — gunde bahar aa rahe hain!', 'warn');
+      await c.until(() => { c.obj('Van ke gundon ko khatam karo ' + fmtObj(g.filter(a => a.dead).length, g.length)); return g.every(a => a.dead); });
+      await c.goto(van.pos.x - Math.sin(van.heading) * 3.5, van.pos.z - Math.cos(van.heading) * 3.5, 'Van ke peeche se paise ka bag uthao', { radius: 2.6, onFoot: true, color: '#7cc576' });
+      G.audio?.coin(); G.ui.toast('Bag mein ₹10 lakh ka hawala — aur ek parchi: "M.I. — Times"', 'ok');
+      c.flagGun(false); G.flags.noCops = false; G.police.setWanted(3); c.mood('chase');
+      await c.until(() => { c.obj('Police se peecha chhudao'); return G.wanted === 0; });
+      c.mood(null);
+      await c.scene([
+        ['phone', 'Kabir calling…'],
+        ['kabir', 'Bhai news pe aa gaya! "Hawala van loot — Daggun gang mein khalbali". Tu paagal hai. Mujhe pasand hai.'],
+        ['arjun', 'Bag mein ek parchi thi. "M.I. — Times". Koi Times waala Daggun pe nazar rakh raha hai.'],
+        ['kabir', 'Sonapur Times? Wahan ek reporter hai — Meera Iyer. Daggun ke peeche padi rehti hai.'],
+      ]);
+      G.diary.push('Din ' + G.day + ': Daggun ka hawala van loota. Parchi pe Meera Iyer ka naam tha.');
+      G.bonds.kabir += 5; G.ui.msg('kabir', 'Hawala wala kaam mast tha. Paisa garage ke neeche chhupa diya hai.');
+      return { cash: 12000, respect: 10 };
+    },
+  },
+  {
+    id: 'm4', mood: 'suspense', par: 300, title: 'Sach ki Talaash', blurb: 'Sonapur Times ki reporter Meera ke paas Papa ki maut ka sach hai.', at: POI.times,
     async run(c) {
       const T = POI.times;
       const meera = c.npc('meera', T.x + 2, T.z + 2);
@@ -191,6 +252,7 @@ const STORY = [
       G.flags.metMeera = true; G.bonds.meera = Math.max(G.bonds.meera, 30);
       const W = POI.warehouse;
       await c.goto(W.x - 14, W.z, 'Daggun Logistics godown jao — Kaala Ghoda', { radius: 30, noMarker: true });
+      c.mood('action'); c.sting();
       c.flagGun(true); G.flags.noCops = true;
       const g = [c.goon(W.x + 6, W.z - 30, 'pistol'), c.goon(W.x + 10, W.z + 10, 'smg', { hp: 100 }), c.goon(W.x - 8, W.z + 30, 'pistol'), c.goon(W.x + 14, W.z - 6, 'pistol'), c.goon(W.x - 10, W.z - 20, 'fists'), c.goon(W.x + 12, W.z + 34, 'smg', { hp: 100 })];
       const led = { x: W.x + 14, z: W.z + 28 };
@@ -213,7 +275,52 @@ const STORY = [
     },
   },
   {
-    id: 'm5', title: 'Riya Gayab', blurb: 'Daggun ka badla — Riya ko college se utha liya gaya.', at: { x: POI.college.x, z: POI.college.z - 10 },
+    id: 'h2', mood: 'heist', par: 300, title: 'Sone ki Tijori', blurb: 'Co-op Bank ki tijori mein Daggun ka sona. Kabir ka plan, Arjun ka jigar.', at: { x: POI.garage.x - 14, z: POI.garage.z },
+    async run(c) {
+      const kab = c.npc('kabir', POI.garage.x - 16, POI.garage.z + 3);
+      await c.scene([
+        ['kabir', 'Ledger padha? Page 14 — "Co-op Bank, locker 7, 40 kilo". Daggun ka sona bank mein, manager uska aadmi.'],
+        ['arjun', 'Bank loot? Kabir, yeh hafta-wasooli nahi hai. Poori police aayegi.'],
+        ['kabir', 'Isliye toh plan hai. Andar jaa, locker khaali kar, bahar nikal, aur police ko sheher ghuma. Main yahan garage ka shutter khula rakhunga.'],
+        ['meera', '(phone pe) Main CCTV ke baare mein kuch nahi jaanti. …Par agar sona Daggun se door ho jaaye, toh uske councillor bhi saath chhod denge.'],
+      ], { pos: [POI.garage.x - 10, 2.5, POI.garage.z - 6], look: [POI.garage.x - 16, 1.4, POI.garage.z + 3] });
+      kab.remove();
+      const car = c.car('sedan', POI.garage.x - 26, rp(11) + 3.1, -Math.PI / 2, '#0f1012'); car.owned = true;
+      c.target = { x: car.pos.x, z: car.pos.z }; c.obj('Getaway car mein baitho'); const mk = c.marker(car.pos.x, car.pos.z, '#2de2c8');
+      await c.until(() => !!G.player.vehicle); mk.remove();
+      await c.goto(BANK.x + 10, BANK.z - 10, 'Sonapur Co-op Bank jao — gaadi bahar lagao', { radius: 10, slow: true });
+      await c.goto(BANK.x, BANK.z + 1, 'Paidal bank ke darwaze tak jao', { radius: 3, onFoot: true });
+      c.sting(); c.mood('action');
+      await c.scene([
+        ['arjun', 'SAB ZAMEEN PE! Kisi ko kuch nahi hoga — yeh paisa tumhara nahi, Daggun ka hai!'],
+        ['goon', 'Bhau ke aadmi hain andar! Maaro isse!'],
+      ], { pos: [BANK.x + 6, 2.6, BANK.z - 6], look: [BANK.x, 1.5, BANK.z + 2] });
+      G.audio?.alarm(); c.flagGun(true); G.flags.noCops = true;
+      const g = [c.goon(BANK.x - 12, BANK.z - 4, 'smg', { alerted: true }), c.goon(BANK.x + 12, BANK.z - 2, 'pistol', { alerted: true }), c.goon(BANK.x - 6, BANK.z - 14, 'pistol', { alerted: true }), c.goon(BANK.x + 16, BANK.z - 12, 'smg', { alerted: true, hp: 110 }), c.goon(BANK.x + 2, BANK.z - 20, 'pistol', { alerted: true })];
+      const t0 = G.time, lim = 90;
+      c.failIf(() => G.time - t0 > lim, 'Police aa gayi — heist fail');
+      const tick = setInterval(() => G.ui.timer(lim - (G.time - t0)), 200);
+      try {
+        await c.until(() => { c.obj('Bank ke guards ' + fmtObj(g.filter(a => a.dead).length, g.length) + ' — police aane se pehle'); return g.filter(a => !a.dead).length <= 1; });
+        await c.goto(BANK.x + 5, BANK.z + 3, 'Locker 7 se sona uthao', { radius: 2.4, onFoot: true, color: '#f0c24b' });
+      } finally { clearInterval(tick); G.ui.timer(null); }
+      c.fails.length = 0;
+      G.audio?.coin(); G.ui.banner('', '40 KILO SONA', 'Ab bhaago!', false, 2.4);
+      c.flagGun(false); G.flags.noCops = false; G.police.setWanted(4); c.mood('chase');
+      await c.until(() => { c.obj('4 STAR! Police se bacho — galiyon mein ghuso, nazar se door raho'); return G.wanted === 0; });
+      await c.goto(POI.garage.x - 14, POI.garage.z + 2, 'Sona lekar Kabir Motors pahuncho', { radius: 7 });
+      c.mood(null);
+      await c.scene([
+        ['kabir', 'BHAI! Tu sach mein le aaya! (hasta hai) Yeh sona hum shehar ke thele waalon ko lauta denge — jinka Daggun ne loota.'],
+        ['arjun', 'Aur thoda Maa ke liye. Unki dukaan phir se khulegi.'],
+        ['kabir', '…Arjun. Ek baat bolni thi… nahi, jaane de. Kal baat karte hain.'],
+      ], { pos: [POI.garage.x - 8, 2.4, POI.garage.z - 5], look: [POI.garage.x - 14, 1.4, POI.garage.z + 2] });
+      G.diary.push('Din ' + G.day + ': Co-op Bank se Daggun ka sona nikala. Kabir kuch chhupa raha hai.');
+      return { cash: 25000, respect: 16 };
+    },
+  },
+  {
+    id: 'm5', mood: 'chase', par: 240, title: 'Riya Gayab', blurb: 'Daggun ka badla — Riya ko college se utha liya gaya.', at: { x: POI.college.x, z: POI.college.z - 10 },
     async run(c) {
       const Cg = POI.college;
       await c.scene([
@@ -259,12 +366,82 @@ const STORY = [
     },
   },
   {
-    id: 'm6', title: 'Daggun ka Darbaar', blurb: 'Sea Link paar karke Daggun Island — aakhri hisaab.', at: { x: rp(0) + 8, z: BRIDGE.z + 14 },
+    id: 'h3', mood: 'suspense', par: 300, title: 'Dhokha', blurb: 'Kabir ne raat ko Bandar Docks, Pier 7 pe bulaya hai. Akele.', at: { x: POI.docks.x + 40, z: POI.docks.z },
+    async run(c) {
+      const D = POI.docks; const P = G.player;
+      const kab = c.npc('kabir', D.x + 6, D.z + 2);
+      await c.goto(D.x + 10, D.z + 2, 'Pier 7 pe Kabir se milo', { radius: 3.5, onFoot: true, noMarker: true });
+      await c.scene([
+        ['kabir', '…Aa gaya. Akele aaya na?'],
+        ['arjun', 'Tu ajeeb baat kar raha hai, Kabir. Kya shipment hai?'],
+        ['kabir', 'Arjun… Daggun ke paas Ammi hain. Do din se. Usne kaha — Rathore ko Pier 7 pe laao, warna…'],
+        ['kabir', 'Maaf kar dena yaar. Main kamzor hoon.'],
+      ], { pos: [D.x + 16, 2.8, D.z - 4], look: [D.x + 6, 1.5, D.z + 2] });
+      c.sting(); c.slow(1.4); c.mood('action');
+      kab.remove();
+      c.flagGun(true); G.flags.noCops = true;
+      const g = [c.goon(D.x - 10, D.z - 18, 'smg', { alerted: true }), c.goon(D.x + 24, D.z - 16, 'pistol', { alerted: true }), c.goon(D.x - 16, D.z + 14, 'pistol', { alerted: true }), c.goon(D.x + 28, D.z + 16, 'smg', { alerted: true }), c.goon(D.x + 4, D.z - 26, 'pistol', { alerted: true }), c.goon(D.x - 22, D.z - 2, 'smg', { alerted: true, hp: 110 })];
+      G.ui.banner('', 'AMBUSH', 'Kabir bhaag gaya — pehle zinda bacho', true, 2.6);
+      await c.until(() => { c.obj('Ambush se bacho ' + fmtObj(g.filter(a => a.dead).length, g.length)); return g.filter(a => !a.dead).length === 0; });
+      c.mood('chase');
+      const kc = fleeCar(c, 'sports', rp(2) + 40, rp(6) - 3.1, Math.PI / 2, 3, 6, 1, 0, { hp: 500, cruise: 26, color: '#ffb02e' });
+      const stop = armour(kc);
+      G.ui.toast('Kabir ki peeli Raftaar GT dikh gayi!', 'warn');
+      c.target = kc.pos; c.chaseCar(kc, 'Kabir bhaag gaya', 320);
+      await c.until(() => { c.obj(`Kabir ko roko — gaadi: ${Math.round(kc.hp / kc.maxHp * 100)}%`); return stop(); });
+      c.fails.length = 0; kc.ai = null; kc.driver = null; c.slow(1); c.mood('suspense');
+      const kb = c.npc('kabir', kc.pos.x - Math.sin(kc.heading) * 3.5, kc.pos.z - Math.cos(kc.heading) * 3.5); kb.anim.cower = true;
+      await c.goto(kb.pos.x, kb.pos.z, 'Kabir ke paas jao', { radius: 3.5, onFoot: true, noMarker: true });
+      await c.scene([
+        ['kabir', 'Maar de. Haq hai tera. Bachpan se tere saath tha aur… ek phone call pe bik gaya.'],
+        ['arjun', 'Bika nahi tha. Dara hua tha. Ammi kahan hain?'],
+        ['kabir', 'Daggun Island ke godown mein. Mahal ke peeche.'],
+        ['arjun', 'Toh sun. Aakhri raat main Island jaaunga. Tu Ammi ko nikaalega. Dosti ka hisaab wahin barabar hoga.'],
+        ['kabir', '(rote hue) …Haan. Haan bhai.'],
+      ], { pos: [kb.pos.x + 4, 2.4, kb.pos.z - 4], look: [kb.pos.x, 1.2, kb.pos.z] });
+      c.flagGun(false); G.flags.noCops = false; G.flags.kabirBetrayed = true;
+      G.bonds.kabir = Math.max(10, G.bonds.kabir - 25);
+      G.diary.push('Din ' + G.day + ': Kabir ne Daggun ke kehne pe dhokha diya — Ammi ke liye. Maine use maaf kiya. Shayad.');
+      return { cash: 6000, respect: 12 };
+    },
+  },
+  {
+    id: 'h4', mood: 'chase', par: 220, title: 'Sheher Band', blurb: 'Vikram ne Arjun ke naam warrant nikala. Poora Sonapur police se bhara.', at: { x: POI.times.x, z: POI.times.z - 6 },
+    async run(c) {
+      const T = POI.times;
+      await c.scene([
+        ['phone', 'Meera calling…'],
+        ['meera', 'Arjun, TV dekho! Vikram ne tumhe bank heist ka mastermind bata diya — shoot at sight ka order!'],
+        ['meera', 'Times ke bahar nakabandi hai. Sea Face pe mera ek safehouse hai. Wahan pahuncho — par police ko peeche mat laana.'],
+        ['arjun', 'Vikram ki aakhri chaal. Theek hai.'],
+      ]);
+      c.sting(); G.police.setWanted(4); G.ui.banner('WANTED', 'SHOOT AT SIGHT', 'Police ki nazar se bacho', true, 2.8);
+      const t0 = G.time;
+      await c.until(() => { if (G.time - t0 < 25 && G.wanted < 3) G.police.setWanted(3); c.obj('Police se bacho — ' + G.wanted + ' star'); return G.wanted === 0 && G.time - t0 > 25; });
+      c.mood('suspense');
+      const S = POI.seaface;
+      c.failIf(() => G.wanted > 0 && Math.hypot(G.player.pos.x - S.x, G.player.pos.z - S.z) < 40, 'Police ko safehouse tak le aaye');
+      await c.goto(S.x, S.z - 6, 'Meera ke safehouse jao — Sea Face', { radius: 6 });
+      c.fails.length = 0; c.mood(null);
+      const meera = c.npc('meera', S.x + 2, S.z - 4);
+      await c.goto(meera.pos.x, meera.pos.z, 'Meera se milo', { radius: 3.2, onFoot: true, noMarker: true });
+      await c.scene([
+        ['meera', 'Tum theek ho? (gale lagati hai) Maine socha… chhodo.'],
+        ['meera', 'Suno — Vikram aaj raat Island pe Daggun ke saath hoga. Dono ek jagah. Isse achha mauka nahi milega.'],
+        ['arjun', 'Aur Kabir ki Ammi bhi wahin hain. Aaj raat sab khatam.'],
+        ['meera', 'Ledger ki copies Delhi bhej rahi hoon. Bas… zinda lautna, Arjun Rathore.'],
+      ], { pos: [S.x + 6, 2.4, S.z - 8], look: [S.x + 2, 1.5, S.z - 4] });
+      G.bonds.meera += 15; G.diary.push('Din ' + G.day + ': Poore sheher ki police mere peeche thi. Meera ne bachaya.');
+      return { cash: 10000, respect: 14 };
+    },
+  },
+  {
+    id: 'm6', mood: 'heist', par: 420, title: 'Daggun ka Darbaar', blurb: 'Sea Link paar karke Daggun Island — aakhri hisaab.', at: { x: rp(0) + 8, z: BRIDGE.z + 14 },
     locked: () => (G.clock > 5 * 60 && G.clock < 19 * 60) ? 'Sirf raat ko (7 PM ke baad)' : null,
     async run(c) {
       const kab = c.npc('kabir', rp(0) + 6, BRIDGE.z + 18);
       await c.scene([
-        ['kabir', 'Socha tha akele jaayega? Le — bulletproof jacket aur ek SMG. Garage ki saari bachat laga di.'],
+        ['kabir', 'Arjun… us raat docks pe jo kiya, uska karz hai mujh pe. Le — bulletproof jacket aur ek SMG. Ammi ab safe hain. Ab mera hisaab bhi Daggun se hai.'],
         ['meera', '(phone pe) Ledger ki copies Delhi bhej di hain. Kal subah Vikram suspend hoga. Par Daggun… woh tumhare haath mein hai, Arjun.'],
         ['arjun', 'Kabir, Maa aur Riya ke paas reh. Aaj Sonapur ka karz utaarna hai.'],
       ], { pos: [rp(0) + 14, 2.6, BRIDGE.z + 24], look: [rp(0) + 6, 1.4, BRIDGE.z + 18] });
@@ -279,6 +456,7 @@ const STORY = [
       const vik = c.goon(mx + 10, ISLAND.z - 20, 'pistol', { look: 'vikram', name: 'Vikram Rane', hp: 260, acc: 0.5, activate: 80, boss: true });
       const yard = [c.goon(mx + 30, ISLAND.z + 30, 'smg', { activate: 80 }), c.goon(mx + 40, ISLAND.z - 30, 'pistol', { activate: 80 }), c.goon(mx + 20, ISLAND.z + 10, 'pistol', { activate: 80 }), c.goon(mx + 50, ISLAND.z, 'smg', { activate: 80 })];
       await c.goto(mx + 60, ISLAND.z, 'Mahal ki taraf badho', { radius: 30, noMarker: true });
+      c.mood('action');
       await c.scene([['vikram', 'Rathore! Wardi pehen ke maine bahut gunah kiye… par tujhe Daggun tak nahi pahunchne doonga.'], ['arjun', 'Woh ₹5 lakh yaad hain, Inspector? Aaj sood samet chukaoge.']]);
       vik.alerted = true; for (const a of yard) a.alerted = true;
       await c.until(() => { G.ui.boss('INSPECTOR VIKRAM', vik.hp / vik.maxHp); c.obj('Vikram aur uske aadmi ' + fmtObj([vik, ...yard].filter(a => a.dead).length, yard.length + 1)); return vik.dead && yard.filter(a => !a.dead).length === 0; });
@@ -296,6 +474,7 @@ const STORY = [
         if (!wave && dg.hp < dg.maxHp * 0.5) { wave = true; G.ui.toast('Daggun: "Aadmiyon! Maaro isse!"', 'warn'); for (let k = 0; k < 4; k++) c.goon(mx + 20 + k * 6, ISLAND.z + (k % 2 ? 30 : -30), k % 2 ? 'smg' : 'pistol', { alerted: true }); }
         return dg.dead;
       });
+      c.slow(2.4); c.mood(null); await c.wait(0.8);
       G.ui.boss(null); c.flagGun(false); G.flags.noCops = false;
       await c.scene([
         ['arjun', 'Yeh Papa ke liye tha. Aur har us thele waale ke liye jisse tune hafta liya.'],
@@ -390,29 +569,39 @@ export const Missions = {
     }
     return out;
   },
-  start(def) {
+  start(def, o = {}) {
     if (this.active) { G.ui.toast('Pehle chalu kaam khatam karo', 'warn'); return; }
-    if (def.locked && def.locked()) { G.ui.toast(def.locked(), 'warn'); return; }
+    if (def.locked && def.locked() && !o.replay) { G.ui.toast(def.locked(), 'warn'); return; }
     const c = makeCtx(def); this.active = c; this.clearStartMarkers();
-    if (!def.quiet && def.id !== 'taxi') G.ui.banner(STORY.includes(def) ? 'MISSION ' + (STORY.indexOf(def) + 1) : 'KAAM', def.title, def.blurb, false, 3.4);
-    G.audio?.ui('win');
+    c.replay = !!o.replay; c.t0 = G.time; c.shots0 = G.stats.shots; c.hits0 = G.stats.hits; c.dmg = 0; c.lastHp = G.player.hp + G.player.armor;
+    const si = STORY.indexOf(def);
+    if (!def.quiet && def.id !== 'taxi') G.ui.banner(si >= 0 ? 'LEVEL ' + (si + 1) + ' / ' + STORY.length : 'KAAM', def.title, def.blurb, false, 3.4);
+    G.audio?.setMood?.(def.mood || null); G.audio?.ui('sting');
     def.run(c).then((res) => this.complete(c, res)).catch((e) => { if (!(e instanceof Abort)) { console.error(e); this.cleanup(c); this.active = null; } });
   },
   complete(c, res = {}) {
     const def = c.def; this.cleanup(c); this.active = null;
+    const isStory = STORY.includes(def);
+    if (c.replay && res.cash) res.cash = Math.round(res.cash * 0.3);
     if (res.cash) G.game.addMoney(res.cash, true);
-    G.respect = Math.min(100, G.respect + (res.respect || 0));
+    G.respect = Math.min(100, G.respect + (c.replay ? 0 : (res.respect || 0)));
     def.count = (def.count || 0) + 1;
     for (const k in G.bonds) G.bonds[k] = Math.min(100, Math.max(0, G.bonds[k]));
-    if (STORY.includes(def)) { def.done = true; this.storyIdx = STORY.indexOf(def) + 1; G.stats.missions++; }
+    if (isStory && !c.replay) { def.done = true; this.storyIdx = Math.max(this.storyIdx, STORY.indexOf(def) + 1); G.stats.missions++; }
     G.audio?.ui('win');
-    if (res.final) G.ui.banner('KAHANI POORI', 'SONAPUR AAZAAD', 'Daggun ka raaj khatam. Sheher ab aapka hai — free roam jaari rakho.', false, 7);
-    else G.ui.banner(STORY.includes(def) ? 'MISSION POORA' : 'KAAM POORA', def.title, (res.cash ? '+' + fmt(res.cash) : '') + (res.respect ? '   Izzat +' + res.respect : '') + (res.msg ? '   ' + res.msg : ''), false, 3.6);
-    if (this.storyIdx < STORY.length && STORY.includes(def)) setTimeout(() => G.ui.toast('Agla mission: ' + STORY[this.storyIdx].title + ' — Phone > Kahani', 'ok'), 4200);
+    if (isStory) {
+      const t = G.time - c.t0, shots = G.stats.shots - c.shots0, hits = G.stats.hits - c.hits0, acc = shots ? hits / shots : 1;
+      const stars = 1 + (t <= (def.par || 300) ? 1 : 0) + (c.dmg < 90 && (shots < 6 || acc >= 0.4) ? 1 : 0);
+      const tt = `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+      if (!def.best || stars > def.best.stars || (stars === def.best.stars && t < def.best.t)) def.best = { stars, t, time: tt };
+      G.ui.results({ k: res.final ? 'KAHANI POORI' : 'MISSION PASSED', title: def.title, stars, rows: [['Samay', tt + ' (par ' + Math.floor((def.par || 300) / 60) + ':' + String((def.par || 300) % 60).padStart(2, '0') + ')'], ['Nishana', shots ? Math.round(acc * 100) + '%  (' + hits + '/' + shots + ')' : '—'], ['Chot khaayi', Math.round(c.dmg)], ['Izzat', '+' + (c.replay ? 0 : (res.respect || 0))], ['Inaam', fmt(res.cash || 0)]], dur: res.final ? 9 : 6.5 });
+      if (res.final) setTimeout(() => G.ui.banner('SONAPUR AAZAAD', 'THE END', 'Daggun ka raaj khatam. Sheher ab aapka hai — free roam jaari rakho.', false, 7), 9500);
+    } else G.ui.banner('KAAM POORA', def.title, (res.cash ? '+' + fmt(res.cash) : '') + (res.respect ? '   Izzat +' + res.respect : '') + (res.msg ? '   ' + res.msg : ''), false, 3.6);
+    if (isStory && !c.replay && this.storyIdx < STORY.length) { const n = STORY[this.storyIdx]; setTimeout(() => { G.ui.toast('Agla level: ' + n.title + ' — Phone > Missions', 'ok'); G.ui.msg(null, 'Naya level khula: ' + n.title + ' — ' + n.blurb); }, 6800); }
   },
   fail(msg) {
     const c = this.active; if (!c) return; this.abort(c);
-    G.ui.banner('MISSION FAIL', msg || 'Mission fail', 'Mission ki jagah wapas jaakar dobara try karo', true, 3.6); G.audio?.ui('fail');
+    G.ui.banner('MISSION FAILED', msg || 'Mission fail', 'Mission ki jagah wapas jaakar dobara try karo', true, 3.6); G.audio?.ui('fail');
   },
   abort(c) {
     c.aborted = true; for (const w of c.waits) w.rej(new Abort()); c.waits = [];
@@ -422,12 +611,13 @@ export const Missions = {
     for (const e of c.spawned) { if (e === G.player.vehicle) { e.mission = null; continue; } if (e.remove) e.remove(); }
     for (const m of c.markers) m.remove();
     G.ui.objective(null); G.ui.timer(null); G.ui.boss(null); G.ui.cine(false); G.ui.hideDialogue();
-    G.cineCam = null; G.flags.missionGunfire = false; G.flags.noCops = false; if (G.mode === 'dialogue') G.mode = 'play';
+    G.audio?.setMood?.(null); G.cineCam = null; G.flags.missionGunfire = false; G.flags.noCops = false; if (G.mode === 'dialogue') G.mode = 'play';
   },
   clearStartMarkers() { for (const [, m] of this.startMarkers) m.remove(); this.startMarkers.clear(); },
   update(dt) {
     const c = this.active;
     if (c) {
+      const P = G.player, hp = P.hp + P.armor; if (hp < c.lastHp) c.dmg += c.lastHp - hp; c.lastHp = hp;
       for (const [fn, msg] of c.fails) if (G.mode === 'play' && fn()) { this.fail(msg); return; }
       const ws = c.waits; c.waits = [];
       for (const w of ws) { let ok = false; if (G.mode === 'play' || w.always) { try { ok = w.fn(); } catch (e) { ok = false; } } if (ok) w.res(); else c.waits.push(w); }

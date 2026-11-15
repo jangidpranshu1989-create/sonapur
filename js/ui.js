@@ -2,6 +2,9 @@ import { G } from './state.js';
 import { MAPI, POI, FOOD, gpsRoute, areaAt, DISTRICT_NAME } from './city.js';
 import { WEAPONS } from './actors.js';
 import { Input } from './input.js';
+import { Orient } from './orient.js';
+import { Vehicle } from './vehicle.js';
+import { nearestNode, rp } from './city.js';
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => '₹' + Math.round(n).toLocaleString('en-IN');
@@ -20,22 +23,28 @@ export const UI = {
     $('btn-pmap').addEventListener('click', () => { this.pause(false); this.openMap(); });
     $('btn-pphone').addEventListener('click', () => { this.pause(false); this.openPhone(); });
     for (const b of document.querySelectorAll('[data-close]')) b.addEventListener('click', () => this.closeOverlay(b.dataset.close));
-    for (const b of document.querySelectorAll('.phone-tabs button')) b.addEventListener('click', () => { this.tab = b.dataset.tab; this.renderPhone(); G.audio?.ui(); });
+    for (const b of document.querySelectorAll('[data-app]')) b.addEventListener('click', () => this.openApp(b.dataset.app));
+    $('ph-back').addEventListener('click', () => this.phoneHome());
+    $('phone').addEventListener('pointerdown', (e) => { if (e.target.id === 'phone') this.closeOverlay('phone'); });
+    $('results').addEventListener('pointerdown', (e) => { e.stopPropagation(); this.hideResults(); });
+    this.sp = $('speedo'); this.spc = this.sp.getContext('2d');
     this.big.addEventListener('click', (e) => {
-      const r = this.big.getBoundingClientRect(); const v = this.bigView;
-      const x = v.x0 + (e.clientX - r.left) / r.width * v.w, z = v.z0 + (e.clientY - r.top) / r.height * v.h;
+      const [lx, ly] = Orient.local(e, this.big); const v = this.bigView;
+      const x = v.x0 + lx / this.big.clientWidth * v.w, z = v.z0 + ly / this.big.clientHeight * v.h;
       if (G.waypoint && Math.hypot(G.waypoint.x - x, G.waypoint.z - z) < 30) G.waypoint = null; else G.waypoint = { x, z };
       this.drawBig(); G.audio?.ui();
     });
     $('dialogue').addEventListener('pointerdown', (e) => { e.preventDefault(); G.dlgAdvance = true; });
-    this.tab = 'rishte';
+    this.tab = 'contacts'; G.msgs = G.msgs || [];
     this.lastArea = '';
     this.fpsT = 0; this.frames = 0;
   },
   setMapImage(cv) { this.mapImg = cv; },
   // ---------------------------------------------------------- overlays
   openMap() { if (G.mode !== 'play') return; this.overlay = 'mapview'; $('mapview').classList.remove('hidden'); G.paused = true; requestAnimationFrame(() => this.drawBig()); },
-  openPhone() { if (G.mode !== 'play') return; this.overlay = 'phone'; $('phone').classList.remove('hidden'); G.paused = true; this.renderPhone(); },
+  openPhone() { if (G.mode !== 'play') return; this.overlay = 'phone'; $('phone').classList.remove('hidden'); G.paused = true; this.phoneHome(); G.audio?.ui('phone'); },
+  phoneHome() { $('phone-home').classList.remove('hidden'); $('phone-app').classList.add('hidden'); const hh = Math.floor(G.clock / 60) % 24, mm = Math.floor(G.clock % 60); $('phone-clock').textContent = `${pad(hh)}:${pad(mm)}`; $('phone-date').innerHTML = `${pad(hh)}:${pad(mm)}<small>Din ${G.day} · Sonapur</small>`; },
+  openApp(a) { G.audio?.ui(); if (a === 'map') { this.closeOverlay('phone'); this.openMap(); return; } this.tab = a; $('phone-home').classList.add('hidden'); $('phone-app').classList.remove('hidden'); $('ph-apptitle').textContent = { contacts: 'Contacts', msgs: 'Messages', levels: 'Missions', jobs: 'Kaam', radio: 'Radio', stats: 'Arjun Rathore', settings: 'Settings', credits: 'Credits' }[a]; this.renderPhone(); },
   openShop(title, items) { this.overlay = 'shop'; $('shop-title').textContent = title; this.shopItems = items; $('shop').classList.remove('hidden'); G.paused = true; this.renderShop(); },
   closeOverlay(id) { $(id).classList.add('hidden'); this.overlay = null; G.paused = false; G.audio?.ui(); Input.endFrame(); },
   pause(on) { if (on && G.mode !== 'play') return; $('pause').classList.toggle('hidden', !on); G.paused = on; if (!on) this.overlay = null; else this.overlay = 'pause'; },
@@ -55,30 +64,44 @@ export const UI = {
     const m = document.createElement('div'); m.className = 'shop-money'; m.textContent = 'Jeb mein: ' + fmt(G.money); body.appendChild(m);
   },
   renderPhone() {
-    for (const b of document.querySelectorAll('.phone-tabs button')) b.classList.toggle('on', b.dataset.tab === this.tab);
     const body = $('phone-body'); const T = this.tab; let h = '';
     const bondLabel = (v) => v >= 90 ? 'Jaan se pyaara' : v >= 70 ? 'Bahut kareeb' : v >= 50 ? 'Theek-thaak' : v >= 30 ? 'Naraaz' : v > 0 ? 'Doori' : 'Ajnabi';
-    if (T === 'rishte') {
-      const ppl = [['maa', 'Maa', 'Ghar ki jaan. Raat ka khaana saath khao, unka dil khush rahega.'], ['riya', 'Riya (behen)', 'College jaati hai. Subah use college chhod do.'], ['kabir', 'Kabir (dost)', 'Bachpan ka yaar. Garage pe gaadi theek karta hai, race lagata hai.'], ['meera', 'Meera (reporter)', G.flags.metMeera ? 'Sonapur Times ki reporter. Sea Face pe shaam ko milti hai.' : 'Abhi mile nahi.']];
+    const stars = (n) => '★'.repeat(n) + `<i>${'★'.repeat(3 - n)}</i>`;
+    if (T === 'contacts') {
+      const ppl = [['maa', 'Maa', 'Ghar ki jaan. Raat ka khaana saath khao.'], ['riya', 'Riya (behen)', 'Subah use college chhod do.'], ['kabir', 'Kabir (dost)', 'Call karo — garage se gaadi bhej dega.'], ['meera', 'Meera Iyer', G.flags.metMeera ? 'Sonapur Times. Shaam ko Sea Face.' : 'Abhi mile nahi.'], ['vikram', 'Inspector Vikram', G.missions.story.find(m => m.id === 'm4')?.done ? 'Rishwatkhor. Paisa do, police hatao.' : 'Police HQ.']];
       for (const [k, n, d] of ppl) {
-        const v = G.bonds[k];
-        h += `<div class="card"><img src="${PORTRAIT[k]}" alt="" /><div class="cinfo"><b>${n}</b><small>${d}</small><div class="cb"><i style="width:${v}%"></i></div><small class="lvl">${bondLabel(v)} · ${Math.round(v)}/100</small></div></div>`;
+        const v = G.bonds[k]; const can = k !== 'meera' || G.flags.metMeera;
+        h += `<div class="card"><img src="${PORTRAIT[k]}" alt="" /><div class="cinfo"><b>${n}</b><small>${d}</small>${v != null ? `<div class="cb"><i style="width:${v}%"></i></div><small class="lvl">${bondLabel(v)} · ${Math.round(v)}/100</small>` : ''}</div>${can ? `<button class="mini-btn green" data-call="${k}">Call</button>` : ''}</div>`;
       }
-      h += `<div class="log"><b>Parivaar ki Diary</b>${(G.diary || []).slice(-6).reverse().map(t => `<p>${t}</p>`).join('') || '<p>Abhi kuch nahi likha.</p>'}</div>`;
-    } else if (T === 'kahani') {
-      const list = G.missions.story;
+    } else if (T === 'msgs') {
+      const list = (G.msgs || []).slice(-14).reverse();
+      if (!list.length) h += '<div class="log">Koi naya message nahi.</div>';
+      for (const m of list) h += `<div class="bubble"><small>${m.who ? (CNAME[m.who] || m.who) : 'Message'} · Din ${m.day}</small>${m.t}</div>`;
+      h += `<div class="sec-t">Parivaar ki Diary</div><div class="log">${(G.diary || []).slice(-6).reverse().map(t => `<p>${t}</p>`).join('') || '<p>Abhi kuch nahi likha.</p>'}</div>`;
+    } else if (T === 'levels') {
+      const list = G.missions.story; const done = list.filter(m => m.done).length; const tot = list.reduce((a, m) => a + (m.best?.stars || 0), 0);
+      h += `<div class="log"><b>Kahani: ${done}/${list.length} level · ${tot}/${list.length * 3} ★</b>Har level mein 3 star — tez khatam karo, nishana achha rakho, kam chot khao.</div>`;
       list.forEach((m, i) => {
-        const st = m.done ? 'Poora' : (i === G.missions.storyIdx ? (m.locked && m.locked() ? m.locked() : 'Agla') : 'Band');
-        h += `<div class="card mission ${m.done ? 'done' : ''}"><div class="mnum">${i + 1}</div><div class="cinfo"><b>${m.title}</b><small>${m.blurb}</small><small class="lvl">${st}</small></div>${(!m.done && i === G.missions.storyIdx && !(m.locked && m.locked())) ? `<button class="mini-btn" data-gps="${m.id}">GPS</button>` : ''}</div>`;
+        const cur = i === G.missions.storyIdx, lockT = cur && m.locked && m.locked();
+        const cls = m.done ? 'done' : cur ? '' : 'lock';
+        const st = m.done ? (m.best ? `<span class="stars">${stars(m.best.stars)}</span> · ${m.best.time}` : 'Poora') : cur ? (lockT || 'Agla level') : 'Locked';
+        let btn = '';
+        if (cur && !m.done && !lockT && !m.auto) btn = `<button class="mini-btn" data-gps="${m.id}">GPS</button>`;
+        else if (m.done && !m.auto && !G.missions.active) btn = `<button class="mini-btn alt" data-replay="${m.id}">Replay</button>`;
+        h += `<div class="card mission ${cls}"><div class="mnum">${m.done ? '✓' : i + 1}</div><div class="cinfo"><b>${m.title}</b><small>${m.blurb}</small><small class="lvl">${st}</small></div>${btn}</div>`;
       });
     } else if (T === 'jobs') {
       for (const j of G.missions.side) {
         const lock = j.locked ? j.locked() : null;
         h += `<div class="card"><div class="mnum">₹</div><div class="cinfo"><b>${j.title}</b><small>${j.blurb}</small><small class="lvl">${lock || (j.count ? 'Kiya: ' + j.count + ' baar' : 'Taiyaar')}</small></div>${!lock ? `<button class="mini-btn" data-job="${j.id}">${j.startHere ? 'Shuru' : 'GPS'}</button>` : ''}</div>`;
       }
+    } else if (T === 'radio') {
+      const A = G.audio; const now = A?.nowPlaying?.();
+      h += `<div class="log"><b>${now ? 'Abhi baj raha: ' + now : 'Gaadi mein baitho — radio chalega'}</b>Mission aur police chase mein apna score bajta hai.</div>`;
+      (A?.STATIONS || []).forEach((st, i) => { h += `<button class="station ${A.station === i ? 'on' : ''}" data-st="${i}"><span class="disc">${st.freq}</span><span class="cinfo"><b>${st.name}</b><small>${st.tracks.length ? st.tracks.map(t => A.TRACKS[t].name).join(' · ') : 'Radio band'}</small></span></button>`; });
     } else if (T === 'stats') {
       const S = G.stats, K = G.skills;
-      h += `<div class="card"><img src="${PORTRAIT.arjun}" alt="" /><div class="cinfo"><b>Arjun Rathore</b><small>Umar 27 · Sonapur ka beta · Din ${G.day}</small><small class="lvl">Izzat (Respect): ${Math.round(G.respect)} · ${G.respect >= 80 ? 'Sheher ka Raja' : G.respect >= 50 ? 'Naam chal raha hai' : G.respect >= 20 ? 'Gali ka sher' : 'Naya chehra'}</small></div></div>`;
+      h += `<div class="card"><img src="${PORTRAIT.arjun}" alt="" /><div class="cinfo"><b>Arjun Rathore</b><small>Umar 27 · Din ${G.day}</small><small class="lvl">Izzat: ${Math.round(G.respect)} · ${G.respect >= 80 ? 'Sheher ka Raja' : G.respect >= 50 ? 'Naam chal raha hai' : G.respect >= 20 ? 'Gali ka sher' : 'Naya chehra'}</small></div></div>`;
       for (const [k, n] of [['driving', 'Driving'], ['shooting', 'Nishana'], ['stamina', 'Stamina'], ['strength', 'Taakat']]) h += `<div class="skill"><span>${n}</span><span>${Math.round(K[k])}</span><div class="cb"><i style="width:${K[k]}%"></i></div></div>`;
       h += `<div class="stat-grid">${[['Missions', S.missions], ['Dushman dhere', S.kills], ['Gaadiyan churayi', S.carsStolen], ['Drive (km)', (S.distDriven / 1000).toFixed(1)], ['Paidal (km)', (S.distWalked / 1000).toFixed(1)], ['Nishana %', S.shots ? Math.round(S.hits / S.shots * 100) : 0], ['Pakde gaye', S.busted], ['Khallas', S.wasted], ['Kamaaya', fmt(S.earned)], ['Kharcha', fmt(S.spent)]].map(([a, b]) => `<div class="stat"><small>${a}</small><b>${b}</b></div>`).join('')}</div>`;
     } else if (T === 'settings') {
@@ -90,10 +113,16 @@ export const UI = {
       h += `<div class="set-row"><span>Camera speed</span>${seg('sens', [[0.6, 'Slow'], [1, 'Normal'], [1.5, 'Fast']])}</div>`;
       h += `<div class="set-row"><span>Ghar ki taraf GPS</span><button class="mini-btn" data-gpshome="1">Lagao</button></div>`;
       h += `<div class="set-row"><span>Gaadi phas gayi?</span><button class="mini-btn" data-unstick="1">Seedha karo</button></div>`;
+      h += `<div class="sec-t">Save code</div><div class="log">Yeh code copy karke rakh lo. Agli baar paste karke "Load" dabao — progress wapas aa jayega.<textarea class="code" id="savecode" spellcheck="false"></textarea><div style="display:flex;gap:6px;margin-top:6px"><button class="mini-btn" data-save="1">Code banao</button><button class="mini-btn alt" data-load="1">Load karo</button></div></div>`;
+    } else if (T === 'credits') {
+      h += `<div class="log credits"><b>SONAPUR — Kingpin Ki Kahani</b><p>Engine: three.js (MIT). Textures: ambientCG (CC0). Characters &amp; animations: Quaternius (CC0). Music: OpenGameArt CC0 tracks (Legends, Make Funk, Movement, Moving Forward, Tension in the Air, Unwind, Night of the Streets, Heavy Heist, Action, Chase, Theme).</p><p>Weapon SFX by q009 (CC-BY-SA 3.0, opengameart.org). Other SFX: CC0 (Kenney / OpenGameArt).</p><p>Kahani, kirdaar aur sheher kaalpanik hain.</p></div>`;
     }
     body.innerHTML = h;
     body.querySelectorAll('[data-gps]').forEach(b => b.addEventListener('click', () => { const m = G.missions.story.find(x => x.id === b.dataset.gps); G.waypoint = { x: m.at.x, z: m.at.z }; this.toast('GPS laga diya: ' + m.title, 'ok'); this.closeOverlay('phone'); }));
+    body.querySelectorAll('[data-replay]').forEach(b => b.addEventListener('click', () => { const m = G.missions.story.find(x => x.id === b.dataset.replay); this.closeOverlay('phone'); G.game.teleport(m.at.x + 3, m.at.z + 3).then(() => G.missions.start(m, { replay: true })); }));
     body.querySelectorAll('[data-job]').forEach(b => b.addEventListener('click', () => { const j = G.missions.side.find(x => x.id === b.dataset.job); this.closeOverlay('phone'); if (j.startHere) G.missions.start(j); else { G.waypoint = { x: j.at.x, z: j.at.z }; this.toast('GPS: ' + j.title, 'ok'); } }));
+    body.querySelectorAll('[data-call]').forEach(b => b.addEventListener('click', () => this.call(b.dataset.call)));
+    body.querySelectorAll('[data-st]').forEach(b => b.addEventListener('click', () => { G.audio?.setStation(+b.dataset.st); this.renderPhone(); }));
     body.querySelectorAll('[data-set]').forEach(b => b.addEventListener('click', () => {
       const k = b.dataset.set; let v = b.dataset.v; v = v === 'true' ? true : v === 'false' ? false : isNaN(+v) ? v : +v;
       if (k === 'quality') G.game.setQuality(v); else G.settings[k] = v;
@@ -101,6 +130,89 @@ export const UI = {
     }));
     body.querySelector('[data-gpshome]')?.addEventListener('click', () => { G.waypoint = { x: POI.home.x, z: POI.home.z }; this.closeOverlay('phone'); });
     body.querySelector('[data-unstick]')?.addEventListener('click', () => { G.game.unstick(); this.closeOverlay('phone'); });
+    body.querySelector('[data-save]')?.addEventListener('click', () => { const t = $('savecode'); t.value = this.saveCode(); t.select?.(); this.toast('Save code ban gaya — copy kar lo', 'ok'); });
+    body.querySelector('[data-load]')?.addEventListener('click', () => { const ok = this.loadCode($('savecode').value.trim()); this.toast(ok ? 'Progress load ho gaya' : 'Code galat hai', ok ? 'ok' : 'warn'); if (ok) this.renderPhone(); });
+  },
+  // ---------------------------------------------------------- phone calls
+  call(who) {
+    this.closeOverlay('phone'); G.audio?.ui('ring');
+    const P = G.player; const lines = {
+      maa: ['Beta, khaana time pe kha lena. Aur raat ko jaldi ghar aana.', 'Riya teri bahut tareef karti hai aajkal. Dhyaan rakh apna.', 'Tere Papa bhi aise hi phone karte the… bina wajah. Achha laga.'],
+      riya: ['Bhaiya! Exam hai kal, dua karna.', 'Mere college ke bahar ek ajeeb gaadi khadi rehti hai… shayad kuch nahi.', 'Bhaiya Maa ke liye saree le aana na is Sunday.'],
+      meera: ['Daggun ke log mere ghar ke bahar the kal. Main theek hoon. Tum dhyaan rakho.', 'Ledger ki ek aur entry decode ki — port pe kuch bada ho raha hai.', 'Sea Face pe chai? Shaam ko free hoon.'],
+    };
+    this.callT = this.callT || {};
+    const key = who + G.day + Math.floor(G.clock / 120);
+    if (who === 'kabir') {
+      if (this.callT.kabir && G.time - this.callT.kabir < 90) { this.toast('Kabir: "Bhai abhi toh bheji thi! Thoda ruk."', 'call'); return; }
+      if (P.vehicle) { this.toast('Kabir: "Gaadi mein hi toh hai tu!"', 'call'); return; }
+      this.callT.kabir = G.time;
+      const [ni, nj] = nearestNode(P.pos.x, P.pos.z); const i = Math.max(0, Math.min(14, ni));
+      const x = rp(i) + 24, z = rp(nj) + 3.1;
+      const v = new Vehicle(G.missions.story[5]?.done ? 'sports' : 'sedan', x, z, Math.PI / 2, '#20242a'); v.parked = true; v.owned = true; v.persistent = true;
+      G.waypoint = { x, z }; this.toast('Kabir: "Gaadi bhej di — GPS pe dekh. Khaali haath wapas mat lana!"', 'call'); this.msg('kabir', 'Gaadi tere paas khadi hai. Tank full.'); return;
+    }
+    if (who === 'vikram') {
+      if (G.wanted > 0 && !G.flags.storyDone) { const fee = 1500 * G.wanted; if (G.money >= fee) { G.game.spend(fee); G.police.clear?.(); G.wanted = 0; this.toast(`Vikram: "${fmt(fee)}… theek hai. Mere aadmi wapas bula liye."`, 'call'); } else this.toast(`Vikram: "${fmt(fee)} la, phir baat kar."`, 'warn'); }
+      else this.toast('Vikram: "Kya chahiye Rathore? Phone mat kiya kar."', 'call');
+      return;
+    }
+    const L = lines[who]; const t = L[(G.day + Math.floor(G.clock / 200)) % L.length];
+    this.toast(CNAME[who].split(' (')[0] + ': "' + t + '"', 'call');
+    if (this.callT[key] == null && G.bonds[who] != null) { this.callT[key] = 1; G.bonds[who] = Math.min(100, G.bonds[who] + 1.5); }
+  },
+  msg(who, t) { (G.msgs = G.msgs || []).push({ who, t, day: G.day }); },
+  saveCode() {
+    const M = G.missions; const d = { v: 2, money: G.money, day: G.day, clock: Math.round(G.clock), idx: M.storyIdx, best: M.story.map(m => m.best || (m.done ? 1 : 0)), bonds: G.bonds, skills: G.skills, weapons: G.weapons, ammo: G.ammo, respect: G.respect, flags: G.flags, stats: G.stats, diary: (G.diary || []).slice(-12) };
+    return 'SNP2.' + btoa(unescape(encodeURIComponent(JSON.stringify(d))));
+  },
+  loadCode(code) {
+    try {
+      if (!code.startsWith('SNP2.')) return false; const d = JSON.parse(decodeURIComponent(escape(atob(code.slice(5))))); const M = G.missions;
+      if (M.active) M.abort(M.active);
+      Object.assign(G, { money: d.money, day: d.day, clock: d.clock, respect: d.respect }); Object.assign(G.bonds, d.bonds); Object.assign(G.skills, d.skills); Object.assign(G.weapons, d.weapons); Object.assign(G.ammo, d.ammo); Object.assign(G.flags, d.flags); Object.assign(G.stats, d.stats); G.diary = d.diary || [];
+      M.storyIdx = Math.min(d.idx, M.story.length); M.story.forEach((m, i) => { m.done = i < M.storyIdx; const b = d.best[i]; m.best = b && typeof b === 'object' ? b : null; });
+      return true;
+    } catch (e) { return false; }
+  },
+  // ---------------------------------------------------------- results screen
+  results(o) {
+    const r = $('results'); r.classList.toggle('fail', !!o.fail); r.querySelector('.res-k').textContent = o.k || 'MISSION PASSED';
+    $('res-title').textContent = o.title; $('res-stars').innerHTML = o.stars != null ? '★'.repeat(o.stars) + `<i>${'★'.repeat(3 - o.stars)}</i>` : '';
+    $('res-rows').innerHTML = (o.rows || []).map(([a, b]) => `<div class="res-row"><span>${a}</span><b>${b}</b></div>`).join('');
+    r.classList.remove('hidden'); this.el.banner.classList.add('hidden');
+    clearTimeout(this.resT); this.resT = setTimeout(() => this.hideResults(), (o.dur || 6.5) * 1000);
+  },
+  hideResults() { $('results').classList.add('hidden'); clearTimeout(this.resT); },
+  radioName(st, track) {
+    const r = $('radio'); if (!G.player?.vehicle) return; $('radio-st').textContent = st.id === 'off' ? 'Radio Off' : st.name + ' ' + st.freq; $('radio-tr').textContent = track || '';
+    r.classList.remove('hidden'); clearTimeout(this.radT); this.radT = setTimeout(() => r.classList.add('hidden'), 3200);
+  },
+  drawSpeedo(dt) {
+    const v = G.player?.vehicle; if (!v) return; this.spT = (this.spT || 0) - dt; if (this.spT > 0) return; this.spT = 1 / 30;
+    const c = this.spc, W = 300, cx = 150, cy = 150, R = 128;
+    const kmh = Math.abs(v.speed) * 3.6, top = Math.ceil(v.spec.max * 3.6 / 40) * 40;
+    const a0 = Math.PI * 0.75, a1 = Math.PI * 2.25, ang = (k) => a0 + (a1 - a0) * Math.min(1, k / top);
+    c.clearRect(0, 0, W, W);
+    c.beginPath(); c.arc(cx, cy, R + 8, 0, 7); c.fillStyle = 'rgba(0,0,0,.5)'; c.fill();
+    c.lineWidth = 6; c.strokeStyle = 'rgba(255,255,255,.18)'; c.beginPath(); c.arc(cx, cy, R - 6, a0, a1); c.stroke();
+    c.strokeStyle = '#f0c24b'; c.beginPath(); c.arc(cx, cy, R - 6, a0, ang(kmh)); c.stroke();
+    c.strokeStyle = 'rgba(216,66,60,.9)'; c.beginPath(); c.arc(cx, cy, R - 6, ang(top * 0.85), a1); c.stroke();
+    c.fillStyle = '#fff'; c.font = '500 19px Oswald, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (let k = 0; k <= top; k += 20) {
+      const a = ang(k), big = k % 40 === 0, r1 = R - 14, r2 = big ? R - 30 : R - 22;
+      c.strokeStyle = big ? '#fff' : 'rgba(255,255,255,.55)'; c.lineWidth = big ? 3 : 2;
+      c.beginPath(); c.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); c.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2); c.stroke();
+      if (big) c.fillText(String(k), cx + Math.cos(a) * (R - 48), cy + Math.sin(a) * (R - 48));
+    }
+    const a = ang(kmh); c.strokeStyle = '#ff3b30'; c.lineWidth = 4; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(cx - Math.cos(a) * 14, cy - Math.sin(a) * 14); c.lineTo(cx + Math.cos(a) * (R - 18), cy + Math.sin(a) * (R - 18)); c.stroke();
+    c.fillStyle = '#111'; c.beginPath(); c.arc(cx, cy, 10, 0, 7); c.fill();
+    c.fillStyle = '#fff'; c.font = '600 54px Oswald, sans-serif'; c.fillText(String(Math.round(kmh)), cx, cy + 52);
+    const gear = v.speed < -0.5 ? 'R' : kmh < 2 ? 'N' : String(1 + Math.min(5, Math.floor(Math.abs(v.speed) / v.spec.max * 5.99)));
+    c.font = '500 18px Oswald, sans-serif'; c.fillStyle = '#aaa'; c.fillText('KM/H', cx, cy + 86);
+    c.fillStyle = '#f0c24b'; c.font = '600 26px Oswald, sans-serif'; c.fillText(gear, cx, cy - 46);
+    const hp = Math.max(0, v.hp / v.maxHp); c.fillStyle = 'rgba(255,255,255,.15)'; c.fillRect(cx - 40, cy + 104, 80, 5); c.fillStyle = hp < 0.3 ? '#d8423c' : '#5fae5a'; c.fillRect(cx - 40, cy + 104, 80 * hp, 5);
   },
   // ---------------------------------------------------------- dialogue
   showDialogue(who, text) {
@@ -110,9 +222,10 @@ export const UI = {
     d.dataset.who = who;
   },
   hideDialogue() { $('dialogue').classList.add('hidden'); },
-  cine(on) { document.body.classList.toggle('cine', on); $('letterbox').classList.toggle('hidden', !on); },
+  cine(on) { document.body.classList.toggle('cine', on); G.cine = on; },
   // ---------------------------------------------------------- messaging
   toast(t, kind = '') {
+    if (kind === 'call') { this.msg(null, t); G.audio?.ui('phone'); }
     const e = document.createElement('div'); e.className = 'toast ' + kind; e.textContent = t; this.el.toasts.appendChild(e);
     setTimeout(() => e.classList.add('out'), 3200); setTimeout(() => e.remove(), 3800);
     while (this.el.toasts.children.length > 4) this.el.toasts.firstChild.remove();
@@ -137,7 +250,7 @@ export const UI = {
     e.st.style.width = Math.max(0, G.stamina / (100 + G.skills.stamina) * 100) + '%';
     e.hu.style.width = Math.max(0, G.hunger) + '%';
     const hh = Math.floor(G.clock / 60) % 24, mm = Math.floor(G.clock % 60);
-    const ct = `Din ${G.day} · ${pad(hh)}:${pad(mm)}`; if (e.clock.textContent !== ct) e.clock.textContent = ct;
+    const ct = `${pad(hh)}:${pad(mm)}`; if (e.clock.textContent !== ct) e.clock.textContent = ct;
     const mt = fmt(G.money); if (e.money.textContent !== mt) e.money.textContent = mt;
     const wt = '★'.repeat(G.wanted) + '☆'.repeat(5 - G.wanted);
     if (e.wanted.textContent !== wt) e.wanted.textContent = wt;
@@ -153,6 +266,7 @@ export const UI = {
     const ar = areaAt(P.pos.x, P.pos.z);
     if (ar !== this.lastArea) { this.lastArea = ar; e.area.textContent = DISTRICT_NAME[ar] || ''; e.area.classList.remove('hidden'); e.area.classList.remove('show'); void e.area.offsetWidth; e.area.classList.add('show'); clearTimeout(this.aT); this.aT = setTimeout(() => e.area.classList.add('hidden'), 2600); }
     this.mmT = (this.mmT || 0) - dt; if (this.mmT <= 0) { this.mmT = G.quality === 'low' ? 0.08 : 0.04; this.drawMini(); }
+    this.drawSpeedo(dt);
     if (this.overlay === 'mapview') { this.bigT = (this.bigT || 0) - dt; if (this.bigT < 0) { this.bigT = 0.5; this.drawBig(); } }
   },
   blips() {
@@ -173,36 +287,37 @@ export const UI = {
     return this.rt;
   },
   drawMini() {
-    const c = this.mmc, W = this.mm.width, P = G.player; const pp = P.vehicle ? P.vehicle.pos : P.pos;
-    const zoom = P.vehicle ? 0.5 + Math.min(0.25, Math.abs(P.vehicle.speed) / 120) : 0.85; // px per metre (canvas) – scaled from map
-    const sc = zoom / MAPI.s;
-    c.save(); c.fillStyle = '#1d4e7a'; c.fillRect(0, 0, W, W);
-    c.translate(W / 2, W / 2); c.rotate(G.camYaw + Math.PI); c.scale(sc, sc);
-    // world -> map px: (x - x0)*s ; we rotate so camera forward is up
-    // our map has +x right, +z down. Camera forward (sin yaw, cos yaw) should be up.
+    const c = this.mmc, W = this.mm.width, H = this.mm.height, P = G.player; const pp = P.vehicle ? P.vehicle.pos : P.pos;
+    const zoom = P.vehicle ? 0.62 + Math.min(0.3, Math.abs(P.vehicle.speed) / 110) : 0.95;
+    const sc = zoom / MAPI.s, cx = W / 2, cy = H * 0.64;
+    c.save(); c.fillStyle = '#3b5566'; c.fillRect(0, 0, W, H);
+    c.translate(cx, cy); c.rotate(G.camYaw + Math.PI); c.scale(sc, sc);
     c.translate(-(pp.x - MAPI.x0) * MAPI.s, -(pp.z - MAPI.z0) * MAPI.s);
     if (this.mapImg) c.drawImage(this.mapImg, 0, 0);
     const X = (x) => (x - MAPI.x0) * MAPI.s, Z = (z) => (z - MAPI.z0) * MAPI.s;
     const rt = this.route();
-    if (rt) { c.strokeStyle = rt.color; c.lineWidth = 5 / sc; c.lineJoin = 'round'; c.beginPath(); c.moveTo(X(pp.x), Z(pp.z)); for (const p of rt.pts.slice(1)) c.lineTo(X(p[0]), Z(p[1])); c.stroke(); }
-    const R = W / 2 / sc;
+    if (rt) { c.strokeStyle = rt.color; c.lineWidth = 6 / sc; c.lineJoin = 'round'; c.lineCap = 'round'; c.beginPath(); c.moveTo(X(pp.x), Z(pp.z)); for (const p of rt.pts.slice(1)) c.lineTo(X(p[0]), Z(p[1])); c.stroke(); }
+    const R = Math.min(cx, cy, H - cy) / sc * 0.95;
     for (const b of this.blips()) {
       let bx = X(b.x), bz = Z(b.z); const dx = bx - X(pp.x), dz = bz - Z(pp.z), d = Math.hypot(dx, dz);
-      if (d > R * 0.88) { if (!b.edge) continue; bx = X(pp.x) + dx / d * R * 0.88; bz = Z(pp.z) + dz / d * R * 0.88; }
-      c.fillStyle = b.c; c.strokeStyle = '#140c26'; c.lineWidth = 2 / sc; c.beginPath(); c.arc(bx, bz, (b.s || 4) * 1.6 / sc, 0, 7); c.fill(); c.stroke();
+      if (d > R * 1.25) { if (!b.edge) continue; bx = X(pp.x) + dx / d * R; bz = Z(pp.z) + dz / d * R; }
+      c.fillStyle = b.c; c.strokeStyle = '#000'; c.lineWidth = 2 / sc; c.beginPath(); c.arc(bx, bz, (b.s || 4) * 1.5 / sc, 0, 7); c.fill(); c.stroke();
     }
-    // police & hostile dots
     for (const v of G.vehicles) if (v.type === 'police' && v.sirenOn) { c.fillStyle = (G.time * 4 | 0) % 2 ? '#ff2040' : '#2a6bff'; c.beginPath(); c.arc(X(v.pos.x), Z(v.pos.z), 5 / sc, 0, 7); c.fill(); }
-    for (const a of G.actors) if (!a.dead && (a.hostile && a.kind !== 'cop' ? a.alerted || a.kind === 'boss' : a.kind === 'cop' && G.wanted > 0)) { c.fillStyle = a.kind === 'cop' ? '#7ad1ff' : '#ff3d7f'; c.beginPath(); c.arc(X(a.pos.x), Z(a.pos.z), 3.5 / sc, 0, 7); c.fill(); }
+    for (const a of G.actors) if (!a.dead && (a.hostile && a.kind !== 'cop' ? a.alerted || a.kind === 'boss' : a.kind === 'cop' && G.wanted > 0)) { c.fillStyle = a.kind === 'cop' ? '#5aa0ff' : '#e5403a'; c.beginPath(); c.arc(X(a.pos.x), Z(a.pos.z), 3.5 / sc, 0, 7); c.fill(); }
     if (G.waypoint) { c.fillStyle = '#c77dff'; c.beginPath(); c.arc(X(G.waypoint.x), Z(G.waypoint.z), 5 / sc, 0, 7); c.fill(); }
     c.restore();
-    // player arrow (always up, rotated by heading relative to camera)
-    c.save(); c.translate(W / 2, W / 2); c.rotate(-(P.heading - G.camYaw));
-    c.fillStyle = '#fff'; c.strokeStyle = '#140c26'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, -13); c.lineTo(9, 10); c.lineTo(0, 5); c.lineTo(-9, 10); c.closePath(); c.fill(); c.stroke(); c.restore();
-    if (G.wanted > 0) { c.strokeStyle = (G.time * 3 | 0) % 2 ? 'rgba(255,32,64,.8)' : 'rgba(42,107,255,.8)'; c.lineWidth = 12; c.beginPath(); c.arc(W / 2, W / 2, W / 2 - 6, 0, 7); c.stroke(); }
+    // north indicator on the frame edge
+    const rot = G.camYaw + Math.PI, ux = Math.sin(rot), uy = -Math.cos(rot);
+    const k = Math.min((cx - 14) / Math.max(1e-4, Math.abs(ux)), (uy < 0 ? cy - 14 : H - cy - 14) / Math.max(1e-4, Math.abs(uy)));
+    const Nx = cx + ux * k, Ny = cy + uy * k;
+    c.fillStyle = 'rgba(0,0,0,.7)'; c.beginPath(); c.arc(Nx, Ny, 13, 0, 7); c.fill(); c.fillStyle = '#fff'; c.font = '600 17px Oswald, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('N', Nx, Ny + 1);
+    c.save(); c.translate(cx, cy); c.rotate(-(P.heading - G.camYaw));
+    c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, -14); c.lineTo(10, 11); c.lineTo(0, 6); c.lineTo(-10, 11); c.closePath(); c.fill(); c.stroke(); c.restore();
+    if (G.wanted > 0) { c.strokeStyle = (G.time * 3 | 0) % 2 ? 'rgba(255,32,64,.85)' : 'rgba(42,107,255,.85)'; c.lineWidth = 10; c.strokeRect(5, 5, W - 10, H - 10); }
   },
   drawBig() {
-    const cv = this.big; const r = cv.getBoundingClientRect(); if (!r.width) return;
+    const cv = this.big; const r = { width: cv.clientWidth, height: cv.clientHeight }; if (!r.width) return;
     const dpr = Math.min(2, devicePixelRatio || 1); cv.width = r.width * dpr; cv.height = r.height * dpr;
     const c = this.bigc; const P = G.player;
     // fit whole map preserving aspect

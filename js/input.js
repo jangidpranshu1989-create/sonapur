@@ -1,4 +1,5 @@
 import { G } from './state.js';
+import { Orient } from './orient.js';
 
 // Unified touch + keyboard/mouse input.
 export const Input = {
@@ -10,13 +11,13 @@ export const Input = {
     const joyZone = $('joy-zone'), joy = $('joy'), knob = $('joy-knob'), look = $('look-zone');
     let joyId = null, jx = 0, jy = 0; const R = 56;
     joyZone.addEventListener('pointerdown', (e) => {
-      if (joyId !== null) return; joyId = e.pointerId; jx = e.clientX; jy = e.clientY; this.touch = true;
-      const zr = joyZone.getBoundingClientRect(); joy.classList.remove('idle'); joy.style.left = (jx - zr.left) + 'px'; joy.style.top = (jy - zr.top) + 'px'; knob.style.transform = 'translate(0,0)';
+      if (joyId !== null) return; joyId = e.pointerId; [jx, jy] = Orient.pt(e); this.touch = true;
+      const [lx, ly] = Orient.local(e, joyZone); joy.classList.remove('idle'); joy.style.left = lx + 'px'; joy.style.top = ly + 'px'; knob.style.transform = 'translate(0,0)';
       joyZone.setPointerCapture(e.pointerId); e.preventDefault();
     });
     joyZone.addEventListener('pointermove', (e) => {
       if (e.pointerId !== joyId) return;
-      let dx = e.clientX - jx, dy = e.clientY - jy; const d = Math.hypot(dx, dy);
+      const [gx, gy] = Orient.pt(e); let dx = gx - jx, dy = gy - jy; const d = Math.hypot(dx, dy);
       if (d > R) { dx *= R / d; dy *= R / d; }
       knob.style.transform = `translate(${dx}px,${dy}px)`;
       this.jmx = dx / R; this.jmy = -dy / R; this.joyMag = Math.min(1, d / R);
@@ -26,13 +27,13 @@ export const Input = {
 
     const looks = new Map();
     look.addEventListener('pointerdown', (e) => {
-      looks.set(e.pointerId, [e.clientX, e.clientY]); look.setPointerCapture(e.pointerId);
+      looks.set(e.pointerId, Orient.pt(e)); look.setPointerCapture(e.pointerId);
       if (e.pointerType === 'mouse' && e.button === 0 && G.mode === 'play' && document.body.classList.contains('desktop')) { this.held.fire = true; this.pressed.fire = true; this.mouseFire = true; }
       if (e.pointerType !== 'mouse') this.touch = true;
     });
     look.addEventListener('pointermove', (e) => {
       const p = looks.get(e.pointerId); if (!p) return;
-      this.lookDX += e.clientX - p[0]; this.lookDY += e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY;
+      const [gx, gy] = Orient.pt(e); this.lookDX += gx - p[0]; this.lookDY += gy - p[1]; p[0] = gx; p[1] = gy;
     });
     const lookEnd = (e) => { looks.delete(e.pointerId); if (this.mouseFire && e.pointerType === 'mouse') { this.held.fire = false; this.mouseFire = false; } };
     look.addEventListener('pointerup', lookEnd); look.addEventListener('pointercancel', lookEnd);
@@ -45,7 +46,7 @@ export const Input = {
       b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up);
     }
 
-    const KM = { KeyF: 'enter', Enter: 'enter', KeyJ: 'fire', KeyQ: 'weapon', KeyE: 'interact', KeyM: 'map', KeyP: 'phone', KeyH: 'horn', Space: 'jump', ShiftLeft: 'sprint', ShiftRight: 'sprint', Escape: 'pause', KeyR: 'reset' };
+    const KM = { KeyF: 'enter', Enter: 'enter', KeyJ: 'fire', KeyQ: 'weapon', KeyE: 'interact', KeyM: 'map', KeyP: 'phone', KeyH: 'horn', Space: 'jump', ShiftLeft: 'sprint', ShiftRight: 'sprint', Escape: 'pause', KeyR: 'reset', KeyT: 'radio' };
     addEventListener('keydown', (e) => {
       if (e.repeat) { if (this.keys[e.code]) return; }
       this.keys[e.code] = true; const k = KM[e.code];

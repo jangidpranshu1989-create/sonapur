@@ -93,7 +93,7 @@ export const PlayerCtl = {
     if (G.lastCar && G.lastCar !== v && !G.lastCar.mission) G.lastCar.persistent = false;
     G.lastCar = v;
     P.vehicle = v; P.mesh.visible = false; P.anim.aim = false;
-    document.body.classList.add('driving');
+    document.body.classList.add('driving'); G.audio?.door?.(); setTimeout(() => G.audio?.setStation && G.ui?.radioName?.(G.audio.STATIONS[G.audio.station], G.audio.nowPlaying?.()), 900);
     G.camYaw = v.heading;
     G.audio?.ui();
   },
@@ -103,7 +103,7 @@ export const PlayerCtl = {
     let x = v.pos.x - rx * (v.spec.wid / 2 + 0.9), z = v.pos.z - rz * (v.spec.wid / 2 + 0.9);
     if (groundAt(x, z, v.pos.y) < -10 && groundAt(v.pos.x + rx * 3, v.pos.z + rz * 3, v.pos.y) > -10) { x = v.pos.x + rx * 3; z = v.pos.z + rz * 3; }
     P.pos.set(x, v.pos.y + 0.2, z); P.vel.set(0, 0); P.vy = 0; P.heading = v.heading;
-    v.driver = null; P.vehicle = null; P.mesh.visible = true; document.body.classList.remove('driving');
+    v.driver = null; P.vehicle = null; P.mesh.visible = true; document.body.classList.remove('driving'); G.audio?.door?.();
     if (Math.abs(v.speed) > 8) { P.damage(Math.abs(v.speed) * 1.5, 'fall'); P.vy = 3; }
   },
   drive(dt, canAct) {
@@ -124,7 +124,7 @@ export const PlayerCtl = {
   cycleWeapon() {
     const order = ['fists', 'pistol', 'smg'].filter(w => G.weapons[w]);
     const P = G.player; let i = order.indexOf(P.weapon); i = (i + 1) % order.length;
-    P.setWeapon(order[i]); G.audio?.ui();
+    P.setWeapon(order[i]); G.audio?.wswitch?.();
   },
   fire() {
     const P = G.player; const W = WEAPONS[P.weapon];
@@ -146,7 +146,7 @@ export const PlayerCtl = {
       }
       return;
     }
-    if (G.ammo[P.weapon] <= 0) { this.fireCool = 0.3; G.ui?.toast('Goli khatam! Shastra Bhandar se lo', 'warn'); P.setWeapon('fists'); return; }
+    if (G.ammo[P.weapon] <= 0) { this.fireCool = 0.3; G.audio?.empty?.(); G.ui?.toast('Goli khatam! Shastra Bhandar se lo', 'warn'); P.setWeapon('fists'); return; }
     G.ammo[P.weapon]--; G.stats.shots++;
     this.fireCool = W.rate; this.aimT = 1.2;
     const t = findTarget(W.range); this.target = t;

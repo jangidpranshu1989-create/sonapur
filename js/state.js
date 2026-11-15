@@ -24,7 +24,7 @@ export const G = {
   flags: {},
 };
 export const QUALITY = {
-  low: { pr: 1, shadows: false, peds: 9, traffic: 8, fogFar: 520, outlineDist: 35, clouds: 10, prMax: 1 },
-  medium: { pr: 1.5, shadows: false, peds: 15, traffic: 13, fogFar: 760, outlineDist: 60, clouds: 18, prMax: 1.5 },
-  high: { pr: 2, shadows: true, peds: 22, traffic: 18, fogFar: 980, outlineDist: 110, clouds: 26, prMax: 2 },
+  low: { pr: 1, shadows: true, shadowMap: 1024, shadowR: 45, peds: 9, traffic: 8, fogFar: 520, outlineDist: 35, clouds: 10, prMax: 1, bloomScale: 0.35, post: true, leafCards: 10, aniso: 2 },
+  medium: { pr: 1.5, shadows: true, shadowMap: 2048, shadowR: 70, peds: 15, traffic: 13, fogFar: 760, outlineDist: 60, clouds: 18, prMax: 1.5, bloomScale: 0.5, post: true, leafCards: 14, aniso: 4 },
+  high: { pr: 2, shadows: true, shadowMap: 2048, shadowR: 90, peds: 22, traffic: 18, fogFar: 980, outlineDist: 110, clouds: 26, prMax: 2, bloomScale: 0.5, post: true, leafCards: 18, aniso: 8 },
 };

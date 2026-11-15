@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { G, QUALITY } from './state.js';
 import { buildCity, MAT, POI, rayWorld, METRO, WATER_Y, COAST, groundAt, ISLAND, rp } from './city.js';
 import { toon, OUTLINE, canvasTex, clamp, lerp, angDiff, B } from './toon.js';
-import { vehicleCollisions, Vehicle, LIGHT_MAT } from './vehicle.js';
+import { vehicleCollisions, Vehicle, LIGHT_MAT, TAIL_MAT } from './vehicle.js';
+import { initRender, resizeRender, dayNight, updateRender, renderFrame, addLampGlows, R } from './render.js';
+import { loadHumanAssets } from './human.js';
 import { updateFighter, updateFriend, updateStatic, actorVsVehicles } from './actors.js';
 import { Traffic, Police } from './traffic.js';
 import { FX } from './fx.js';
@@ -12,6 +14,7 @@ import { createPlayer, PlayerCtl } from './player.js';
 import { UI } from './ui.js';
 import { Missions } from './missions.js';
 import { Life } from './life.js';
+import { Orient } from './orient.js';
 
 const $ = (id) => document.getElementById(id);
 G.fx = FX; G.audio = Audio; G.police = Police; G.ui = UI; G.missions = Missions; G.life = Life; G.diary = [];
@@ -33,111 +36,58 @@ G.renderer = renderer;
 const scene = new THREE.Scene(); G.scene = scene;
 const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 2400); G.camera = camera;
 function resize() {
-  const w = innerWidth, h = innerHeight;
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, G.q.prMax));
-  renderer.setSize(w, h, false); camera.aspect = w / h;
+  Orient.update(); const w = Orient.w, h = Orient.h;
+  if (R.composer) resizeRender(w, h, Math.min(devicePixelRatio || 1, G.q.prMax)); else { renderer.setPixelRatio(Math.min(devicePixelRatio || 1, G.q.prMax)); renderer.setSize(w, h, false); }
+  camera.aspect = w / h;
   camera.fov = w < h ? 78 : 62; camera.updateProjectionMatrix();
 }
-addEventListener('resize', resize); resize();
+addEventListener('resize', resize);
+addEventListener('orientationchange', () => setTimeout(resize, 120));
 
-// ------------------------------------------------------------------ sky, light, water
-const sky = new THREE.Mesh(new THREE.SphereGeometry(2000, 24, 12), new THREE.ShaderMaterial({
-  side: THREE.BackSide, depthWrite: false, fog: false,
-  uniforms: { top: { value: new THREE.Color('#5aa9ff') }, mid: { value: new THREE.Color('#bfe3ff') }, bot: { value: new THREE.Color('#ffe2c4') }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color('#fff2c4') }, stars: { value: 0 } },
-  vertexShader: `varying vec3 vP; void main(){ vP=normalize(position); vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position=p.xyww; }`,
-  fragmentShader: `uniform vec3 top,mid,bot,sunDir,sunCol; uniform float stars; varying vec3 vP;
-  float h(vec3 p){ return fract(sin(dot(p,vec3(12.9898,78.233,45.164)))*43758.5453); }
-  void main(){ float y=vP.y; vec3 c = y>0. ? mix(mid,top,smoothstep(0.,.55,y)) : mix(mid,bot,smoothstep(0.,-.25,y));
-    c = mix(c, bot, (1.-smoothstep(0.,.18,abs(y)))*.55);
-    float s = dot(normalize(vP), normalize(sunDir)); c += sunCol*smoothstep(.9975,.999,s)*1.2 + sunCol*pow(max(s,0.),24.)*.35;
-    vec3 q=floor(vP*260.); float st = step(.997,h(q))*stars*smoothstep(0.,.3,y); c += vec3(st);
-    gl_FragColor=vec4(c,1.); }`,
-}));
-sky.renderOrder = -10; scene.add(sky);
-const hemi = new THREE.HemisphereLight('#cfe6ff', '#6b5a4a', 1.1); scene.add(hemi);
-const sun = new THREE.DirectionalLight('#fff1d8', 2.0); scene.add(sun); scene.add(sun.target);
-scene.fog = new THREE.Fog('#bfe3ff', 120, G.q.fogFar);
+// ------------------------------------------------------------------ sky, light, water (photoreal)
+initRender(renderer, scene, camera);
+const water = R.water; water.position.y = WATER_Y;
 
-const waterMat = new THREE.ShaderMaterial({
-  fog: true, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { t: { value: 0 }, deep: { value: new THREE.Color('#1f6fb5') }, shallow: { value: new THREE.Color('#3fc6e0') }, night: { value: 0 } }]),
-  vertexShader: `#include <fog_pars_vertex>
-  varying vec3 vW; uniform float t; void main(){ vec3 p=position; vec4 w=modelMatrix*vec4(p,1.); w.y += sin(w.x*.05+t)*.25+cos(w.z*.04+t*1.3)*.25; vW=w.xyz; vec4 mvPosition=viewMatrix*w; gl_Position=projectionMatrix*mvPosition;
-  #include <fog_vertex>
-  }`,
-  fragmentShader: `#include <fog_pars_fragment>
-  varying vec3 vW; uniform float t,night; uniform vec3 deep,shallow;
-  void main(){ float n = sin(vW.x*.12+t*1.2)*sin(vW.z*.1-t)+sin((vW.x+vW.z)*.07+t*.8);
-    vec3 c = mix(deep, shallow, smoothstep(-.6,1.4,n)*.5); float fo = step(1.55, n+sin(vW.x*.9+t*2.)*.2); c = mix(c, vec3(1.), fo*.55);
-    c *= mix(1., .32, night); gl_FragColor=vec4(c,1.);
-  #include <fog_fragment>
-  }`,
-});
-const water = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000, 60, 60).rotateX(-Math.PI / 2), waterMat); water.position.y = WATER_Y; scene.add(water);
-
-// mountains + clouds (stylised backdrop)
+// distant hazy mountains
 function backdrop() {
-  const mg = []; const mat = toon('#6d8fb0');
-  for (let k = 0; k < 26; k++) { const a = k / 26 * Math.PI * 2, d = 1500 + (k % 3) * 120; const h = 160 + ((k * 37) % 7) * 40; const m = new THREE.Mesh(new THREE.ConeGeometry(220 + (k % 4) * 40, h, 5), mat); m.position.set(Math.cos(a) * d + 200, h / 2 - 20, Math.sin(a) * d); if (m.position.x < -1500 && Math.abs(m.position.z) < 900) continue; scene.add(m); mg.push(m); }
-  const cmat = new THREE.MeshToonMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.25, fog: false }); G.cloudMat = cmat;
-  G.clouds = [];
-  for (let k = 0; k < G.q.clouds; k++) {
-    const g = new THREE.Group();
-    for (let i = 0; i < 4; i++) { const s = new THREE.Mesh(new THREE.SphereGeometry(18 + Math.random() * 16, 8, 6), cmat); s.position.set(i * 22 - 33, Math.random() * 8, Math.random() * 14); s.scale.y = 0.55; g.add(s); }
-    g.position.set(-1800 + Math.random() * 3200, 210 + Math.random() * 80, -1300 + Math.random() * 2600); scene.add(g); G.clouds.push(g);
+  const mat = new THREE.MeshStandardMaterial({ color: '#5d6a62', roughness: 1, flatShading: true });
+  for (let k = 0; k < 26; k++) {
+    const a = k / 26 * Math.PI * 2, d = 1500 + (k % 3) * 120; const h = 160 + ((k * 37) % 7) * 40;
+    const g = new THREE.ConeGeometry(220 + (k % 4) * 40, h, 9, 4); const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y < h / 2 - 1) { const n = Math.sin(p.getX(i) * 0.05 + k) * Math.cos(p.getZ(i) * 0.04) * 22; p.setX(i, p.getX(i) + n); p.setZ(i, p.getZ(i) - n * 0.7); } }
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, mat); m.position.set(Math.cos(a) * d + 200, h / 2 - 20, Math.sin(a) * d); if (m.position.x < -1500 && Math.abs(m.position.z) < 900) continue; scene.add(m);
   }
 }
 
 // metro train
 function makeTrain() {
-  const g = new THREE.Group(); const body = toon('#f4f1ff'), stripe = toon('#ff3d7f'), glass = new THREE.MeshBasicMaterial({ color: '#2a3550' });
+  const g = new THREE.Group();
+  const body = new THREE.MeshPhysicalMaterial({ color: '#d9dde2', metalness: 0.7, roughness: 0.32, clearcoat: 0.6 });
+  const stripe = new THREE.MeshStandardMaterial({ color: '#b0123a', roughness: 0.4 });
+  const glass = new THREE.MeshPhysicalMaterial({ color: '#101820', metalness: 0.2, roughness: 0.05, envMapIntensity: 1.5 });
+  const dark = new THREE.MeshStandardMaterial({ color: '#202226', roughness: 0.8 });
   for (let k = 0; k < 4; k++) {
     const car = new THREE.Group(); car.position.z = k * 19;
-    const b = new THREE.Mesh(new THREE.BoxGeometry(3.4, 3.6, 18), body); b.position.y = 2.1; car.add(b);
-    const s = new THREE.Mesh(new THREE.BoxGeometry(3.45, 0.5, 18.05), stripe); s.position.y = 1.2; car.add(s);
-    const w = new THREE.Mesh(new THREE.BoxGeometry(3.5, 1.1, 16), glass); w.position.y = 2.6; car.add(w);
-    const o = new THREE.Mesh(new THREE.BoxGeometry(3.6, 3.8, 18.2), OUTLINE); o.position.y = 2.1; car.add(o);
+    const b = new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.4, 18), body); b.position.y = 2.2; b.castShadow = true; car.add(b);
+    const r = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 18, 16, 1, false, -Math.PI / 2, Math.PI).rotateX(Math.PI / 2).scale(1, 0.18, 1), body); r.position.y = 3.9; car.add(r);
+    const s = new THREE.Mesh(new THREE.BoxGeometry(3.24, 0.35, 18.02), stripe); s.position.y = 1.15; car.add(s);
+    const w = new THREE.Mesh(new THREE.BoxGeometry(3.26, 1.0, 15.6), glass); w.position.y = 2.75; car.add(w);
+    const u = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.7, 16), dark); u.position.y = 0.35; car.add(u);
     g.add(car);
   }
   g.position.set(METRO.x, METRO.y + 0.2, -900); scene.add(g); return g;
 }
 
-// ------------------------------------------------------------------ day / night
-const KEYS = [ // hour, top, mid, bot, sun intensity, hemi, fog
-  [0, '#0b1030', '#1b2552', '#3a2f5c', 0.0, 0.35, '#1a2148'],
-  [5, '#1d2a5c', '#5a5c9a', '#f0a07a', 0.2, 0.5, '#5c5f92'],
-  [7, '#5aa9ff', '#bfe3ff', '#ffd2a8', 1.6, 1.0, '#c9e3ff'],
-  [12, '#3d97ff', '#b4dcff', '#e8f4ff', 2.2, 1.15, '#bfe0ff'],
-  [17, '#4c8de0', '#ffc59a', '#ff9a6a', 1.6, 1.0, '#ffc9a8'],
-  [19, '#2a2f6a', '#c25a7a', '#ff8a4a', 0.5, 0.6, '#9a5a7a'],
-  [21, '#0e1438', '#22296a', '#4a3a6a', 0.0, 0.38, '#20285a'],
-  [24, '#0b1030', '#1b2552', '#3a2f5c', 0.0, 0.35, '#1a2148'],
-];
-const _a = new THREE.Color(), _b = new THREE.Color();
-function lerpCol(out, c1, c2, t) { _a.set(c1); _b.set(c2); out.copy(_a).lerp(_b, t); }
-function dayNight() {
-  const h = (G.clock / 60) % 24;
-  let i = 0; while (KEYS[i + 1][0] <= h) i++;
-  const A = KEYS[i], Bk = KEYS[i + 1], t = (h - A[0]) / (Bk[0] - A[0]);
-  const u = sky.material.uniforms;
-  lerpCol(u.top.value, A[1], Bk[1], t); lerpCol(u.mid.value, A[2], Bk[2], t); lerpCol(u.bot.value, A[3], Bk[3], t);
-  lerpCol(scene.fog.color, A[6], Bk[6], t);
-  sun.intensity = lerp(A[4], Bk[4], t); hemi.intensity = lerp(A[5], Bk[5], t);
-  const sa = (h - 6) / 12 * Math.PI; const sd = new THREE.Vector3(Math.cos(sa) * 0.8, Math.sin(sa), 0.35).normalize();
-  u.sunDir.value.copy(sd.y > -0.1 ? sd : new THREE.Vector3(-sd.x, -sd.y, sd.z));
-  u.sunCol.value.set(sd.y > -0.1 ? '#fff0c8' : '#dfe6ff');
-  const night = clamp(1 - (sun.intensity / 1.2), 0, 1); G.night = night;
-  u.stars.value = night;
-  if (MAT.build) MAT.build.emissiveIntensity = night * 0.95;
-  if (MAT.lamp) MAT.lamp.color.set(night > 0.4 ? '#ffe39a' : '#d8d4c4');
-  LIGHT_MAT.color.set(night > 0.4 ? '#fffbe0' : '#f0eadc');
-  waterMat.uniforms.night.value = night * 0.8;
-  if (G.cloudMat) { G.cloudMat.color.set(night > 0.5 ? '#5a5f8a' : '#ffffff'); G.cloudMat.emissiveIntensity = night > 0.5 ? 0.05 : 0.25; }
-  hemi.color.set(night > 0.5 ? '#6a78c8' : '#cfe6ff');
-  const P = G.player; const c = P ? (P.vehicle ? P.vehicle.pos : P.pos) : { x: 0, z: 0 };
-  sun.position.set(c.x + sd.x * 200, Math.max(40, sd.y * 200), c.z + sd.z * 200); sun.target.position.set(c.x, 0, c.z);
-  headlight.intensity = night > 0.4 && P && P.vehicle ? 40 : 0;
+const headlight = new THREE.SpotLight('#fff2c8', 0, 70, 0.55, 0.5, 1.2); scene.add(headlight); scene.add(headlight.target);
+function dayNightTick() {
+  const P = G.player; const c = P ? (P.vehicle ? P.vehicle.pos : P.pos) : new THREE.Vector3();
+  dayNight(c);
+  const n = G.night;
+  LIGHT_MAT.color.setRGB(1, 0.97, 0.88).multiplyScalar(n > 0.4 ? 6 : 1.4);
+  if (TAIL_MAT) TAIL_MAT.color.setRGB(1, 0.05, 0.03).multiplyScalar(n > 0.4 ? 4 : 1.2);
+  headlight.intensity = n > 0.4 && P && P.vehicle ? 260 : 0;
 }
-const headlight = new THREE.SpotLight('#fff2c8', 0, 60, 0.5, 0.6, 1.2); scene.add(headlight); scene.add(headlight.target);
 
 // ------------------------------------------------------------------ camera
 let camDist = 5.5, lookIdle = 0;
@@ -174,8 +124,8 @@ function updateCamera(dt) {
   if (G.shake > 0) { const s = G.shake * 0.35; px += (Math.random() - 0.5) * s; py += (Math.random() - 0.5) * s; pz += (Math.random() - 0.5) * s; G.shake = Math.max(0, G.shake - dt * 2.2); }
   camPos.set(px, py, pz); camera.position.copy(camPos);
   camLook.set(lx + fx * 2, ly + (v ? 0 : -0.1) - Math.max(0, G.camPitch - 0.6) * 0.6, lz + fz * 2); camera.lookAt(camLook);
-  if (v) { const fov = (innerWidth < innerHeight ? 78 : 62) + Math.min(14, Math.abs(v.speed) * 0.25); if (Math.abs(camera.fov - fov) > 0.2) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); } }
-  else { const fov = innerWidth < innerHeight ? 78 : 62; if (Math.abs(camera.fov - fov) > 0.2) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); } }
+  if (v) { const fov = (Orient.w < Orient.h ? 78 : 62) + Math.min(14, Math.abs(v.speed) * 0.25); if (Math.abs(camera.fov - fov) > 0.2) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); } }
+  else { const fov = Orient.w < Orient.h ? 78 : 62; if (Math.abs(camera.fov - fov) > 0.2) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); } }
 }
 
 // ------------------------------------------------------------------ game API
@@ -189,7 +139,7 @@ const Game = {
     await new Promise(r => setTimeout(r, 350)); fade.classList.remove('on'); G.mode = prev === 'dialogue' ? 'play' : prev;
   },
   async respawn(kind) {
-    const P = G.player; G.mode = 'dead';
+    const P = G.player; G.mode = 'dead'; G.slowT = 1.2;
     if (P.vehicle) PlayerCtl.exit();
     Missions.fail(kind === 'busted' ? 'Pakde gaye' : 'Arjun khallas ho gaya');
     $('death-t').textContent = kind === 'busted' ? 'PAKDA GAYA' : 'KHALLAS';
@@ -213,10 +163,30 @@ const Game = {
   },
   wasted() { if (G.mode === 'dead') return; this.respawn('wasted'); },
   busted() { if (G.mode === 'dead' || G.player.dead) return; this.respawn('busted'); },
-  setQuality(q) { G.quality = q; G.q = QUALITY[q]; resize(); scene.fog.far = G.q.fogFar; renderer.shadowMap.enabled = G.q.shadows; markQuality(); },
+  setQuality(q) { G.quality = q; G.q = QUALITY[q]; resize(); setupShadows(); markQuality(); },
+  async teleport(x, z) {
+    const P = G.player, fade = $('fade'); fade.classList.add('on'); await new Promise(r => setTimeout(r, 650));
+    if (P.vehicle) PlayerCtl.exit();
+    P.pos.set(x, groundAt(x, z, 20) + 0.1, z); P.vel.set(0, 0); P.vy = 0; Police.clear();
+    for (let i = 0; i < 30; i++) { Traffic.carT = 0; Traffic.pedT = 0; Traffic.parkT = 0; Traffic.update(0.02); }
+    fade.classList.remove('on');
+  },
   unstick() { const P = G.player; const v = P.vehicle; if (v) { v.pos.y += 1.5; v.pitch = 0; v.roll = 0; v.speed = 0; v.sink = 0; } else { P.pos.y += 1; } UI.toast('Seedha kar diya', 'ok'); },
 };
 G.game = Game;
+
+function setupShadows() {
+  renderer.shadowMap.enabled = G.q.shadows; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const sun = R.sun; sun.castShadow = G.q.shadows;
+  if (G.q.shadows) {
+    if (sun.shadow.map && sun.shadow.mapSize.x !== G.q.shadowMap) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+    sun.shadow.mapSize.set(G.q.shadowMap, G.q.shadowMap); const s = sun.shadow.camera, r = G.q.shadowR;
+    s.left = -r; s.right = r; s.top = r; s.bottom = -r; s.near = 50; s.far = 650; s.updateProjectionMatrix();
+    sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; sun.shadow.radius = 3;
+  }
+  renderer.shadowMap.needsUpdate = true;
+}
+resize();
 
 // ------------------------------------------------------------------ start flow
 let train = null, built = false;
@@ -227,21 +197,22 @@ async function build() {
   await new Promise(r => setTimeout(r, 60));
   resize();
   renderer.shadowMap.enabled = G.q.shadows; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  if (G.q.shadows) { sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); const s = sun.shadow.camera; s.left = -80; s.right = 80; s.top = 80; s.bottom = -80; s.far = 500; sun.shadow.bias = -0.0005; }
-  scene.fog.far = G.q.fogFar;
+  setupShadows();
   progress(0.05, 'Sadkein bichha rahe hain…');
   await new Promise(r => setTimeout(r, 30));
   const res = buildCity(scene, progress);
   UI.setMapImage(res.mapCanvas);
   progress(0.9, 'Logon ko jaga rahe hain…'); await new Promise(r => setTimeout(r, 30));
-  backdrop(); train = makeTrain(); FX.init(scene);
-  createPlayer(POI.station.x - 4, POI.station.z + 1.5);
-  G.player.heading = 0; G.camYaw = 0;
+  backdrop(); train = makeTrain(); FX.init(scene); if (res.glows) addLampGlows(res.glows);
+  progress(0.9, 'Kirdaar taiyaar ho rahe hain…');
+  await loadHumanAssets((p) => progress(0.9 + p * 0.08));
+  createPlayer(POI.station.x - 6, POI.station.z - 0.5);
+  G.player.heading = G.camYaw = Math.atan2(20, -12);
   UI.init(); Input.init();
   // pre-warm traffic around the player
   for (let i = 0; i < 40; i++) { Traffic.carT = 0; Traffic.pedT = 0; Traffic.parkT = 0; Traffic.update(0.02); }
   progress(1, 'Chalo!');
-  renderer.compile(scene, camera);
+  dayNightTick(); renderer.compile(scene, camera);
   await new Promise(r => setTimeout(r, 200));
   $('loading').classList.add('hidden'); $('hud').classList.remove('hidden'); $('controls').classList.remove('hidden');
   built = true; G.mode = 'play';
@@ -255,12 +226,17 @@ let last = performance.now();
 function step(dt) {
   G.realDt = dt;
   const live = G.mode === 'play' || G.mode === 'dialogue' || G.mode === 'dead';
-  if (!built) { sky.material.uniforms.top.value.set('#2a2f6a'); return; }
+  if (!built) return;
   if (Input.take('pause')) { if (UI.overlay) UI.closeOverlay(UI.overlay === 'pause' ? 'pause' : UI.overlay); else UI.pause(true); }
   if (Input.take('map')) { if (UI.overlay === 'mapview') UI.closeOverlay('mapview'); else UI.openMap(); }
   if (Input.take('phone')) { if (UI.overlay === 'phone') UI.closeOverlay('phone'); else UI.openPhone(); }
   if (Input.take('reset')) Game.unstick();
+  if (Input.take('radio') && G.player?.vehicle) Audio.setStation(Audio.station + 1);
   if (G.paused || !live) { Input.endFrame(); return; }
+  if (G.slowT > 0) { G.slowT -= dt; dt *= 0.3; }
+  { const gu = R.grade?.uniforms, P0 = G.player, k = Math.min(1, G.realDt * 3);
+    if (gu) { gu.letter.value += ((G.cine ? 0.2 : 0) - gu.letter.value) * k; gu.mono.value += ((G.mode === 'dead' ? 0.92 : 0) - gu.mono.value) * k;
+      gu.hurt.value += ((P0 && !P0.dead ? Math.max(0, Math.min(0.85, 1 - P0.hp / P0.maxHp * 2.4)) : 0) - gu.hurt.value) * k; } }
   G.time += dt;
   if (G.mode === 'play') {
     G.clock += dt * (G.timeScale || 1);
@@ -285,25 +261,22 @@ function step(dt) {
   for (const v of G.vehicles) { v.distToCam = Math.hypot(v.pos.x - cx, v.pos.z - cz); v.mesh.visible = v.distToCam < G.q.fogFar * 0.75; }
   if (train) { train.position.z += dt * 22; if (train.position.z > 820) train.position.z = -900; }
   FX.update(dt); Missions.update(dt); Life.update(dt); UI.update(dt); Audio.update(dt);
-  for (const c of G.clouds || []) { c.position.x += dt * 4; if (c.position.x > 1600) c.position.x = -1900; }
-  waterMat.uniforms.t.value = G.time;
-  dayNight();
   updateCamera(dt);
-  sky.position.copy(camera.position);
-  water.position.x = Math.round(camera.position.x / 100) * 100; water.position.z = Math.round(camera.position.z / 100) * 100;
+  dayNightTick();
+  updateRender(dt, camera);
   if (P.vehicle) { const v = P.vehicle; headlight.position.set(v.pos.x + Math.sin(v.heading) * 2, v.pos.y + 1.2, v.pos.z + Math.cos(v.heading) * 2); headlight.target.position.set(v.pos.x + Math.sin(v.heading) * 25, v.pos.y, v.pos.z + Math.cos(v.heading) * 25); }
   Input.endFrame();
 }
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (!G.manualTime) step(dt);
-  if (built) renderer.render(scene, camera);
+  if (built) renderFrame();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
 // ------------------------------------------------------------------ test hooks
-window.advanceTime = (ms) => { G.manualTime = true; const n = Math.max(1, Math.round(ms / (1000 / 60))); for (let i = 0; i < n; i++) step(1 / 60); if (built) renderer.render(scene, camera); };
+window.advanceTime = (ms) => { G.manualTime = true; const n = Math.max(1, Math.round(ms / (1000 / 60))); for (let i = 0; i < n; i++) step(1 / 60); if (built) renderFrame(); };
 window.render_game_to_text = () => {
   const P = G.player;
   if (!P) return JSON.stringify({ mode: G.mode, built });

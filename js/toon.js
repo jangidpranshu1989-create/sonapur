@@ -11,10 +11,10 @@ export const RAMP = ramp;
 const cache = new Map();
 export function toon(color, extra = {}) {
   const key = color + '|' + JSON.stringify(extra);
-  if (!cache.has(key)) cache.set(key, new THREE.MeshToonMaterial({ color, gradientMap: ramp, ...extra }));
+  if (!cache.has(key)) { const { gradientMap, ...rest } = extra; cache.set(key, new THREE.MeshStandardMaterial({ color, roughness: 0.7, metalness: 0, ...rest })); }
   return cache.get(key);
 }
-export const VC = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: ramp });
+export const VC = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, metalness: 0 });
 export const OUTLINE = new THREE.MeshBasicMaterial({ color: 0x1a1230, side: THREE.BackSide });
 export const OUTLINE_FAR = new THREE.MeshBasicMaterial({ color: 0x2a2140, side: THREE.BackSide, fog: true });
 
@@ -54,7 +54,7 @@ export function mergeParts(parts, t = 0.03, withHull = true) {
   return { body, hull };
 }
 export function meshPair(parts, t = 0.03, mat = VC) {
-  const { body, hull } = mergeParts(parts, t);
+  const { body, hull } = mergeParts(parts, t, false);
   const grp = new THREE.Group();
   const m = new THREE.Mesh(body, mat); m.castShadow = true;
   grp.add(m);

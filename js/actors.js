@@ -88,6 +88,7 @@ export class Actor {
   }
   animate(dt) {
     if (this.hurtT > 0) this.hurtT -= dt;
+    this.h.dist = this.distToCam || 0; this.h.hurt = this.hurtT > 0;
     animHuman(this.h, dt, this.anim);
     if (this.anim.punch > 0) this.anim.punch = Math.max(0, this.anim.punch - dt * 3.2);
     this.mesh.rotation.y = this.heading;

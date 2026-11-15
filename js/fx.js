@@ -14,7 +14,7 @@ const pMat = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, vertexColors: true,
   uniforms: { scale: { value: 600 } },
   vertexShader: `attribute float size; varying vec3 vC; uniform float scale; void main(){ vC=color; vec4 mv=modelViewMatrix*vec4(position,1.); gl_PointSize = size*scale/max(1.,-mv.z); gl_Position=projectionMatrix*mv; }`,
-  fragmentShader: `varying vec3 vC; void main(){ vec2 p=gl_PointCoord-.5; float d=length(p); if(d>.5) discard; float a = smoothstep(.5,.32,d); float ring = step(.38,d)*.35; gl_FragColor=vec4(vC*(1.-ring),a); }`,
+  fragmentShader: `varying vec3 vC; void main(){ vec2 p=gl_PointCoord-.5; float d=length(p); if(d>.5) discard; float a = pow(smoothstep(.5,0.,d),1.6); float n = fract(sin(dot(floor(gl_PointCoord*6.),vec2(12.9,78.2)))*43758.5); a *= .75+.25*n; gl_FragColor=vec4(vC*(.85+.3*(.5-d)),a*.8); }`,
 });
 const parts = [];
 const _c = new THREE.Color();
@@ -27,16 +27,16 @@ export const FX = {
     this.points = new THREE.Points(pGeo, pMat); this.points.frustumCulled = false; scene.add(this.points);
     this.scene = scene;
     // muzzle flash
-    this.flash = new THREE.Mesh(new THREE.SphereGeometry(0.22, 6, 4), new THREE.MeshBasicMaterial({ color: '#fff1a8' })); this.flash.visible = false; scene.add(this.flash);
+    this.flash = new THREE.Mesh(new THREE.SphereGeometry(0.22, 6, 4), new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 4.5, 2), transparent: true, opacity: 0.9 })); this.flash.visible = false; scene.add(this.flash);
     this.flashLight = new THREE.PointLight('#ffb26b', 0, 14); scene.add(this.flashLight);
     // marker beam geometry
-    this.beamGeo = new THREE.CylinderGeometry(1.6, 1.6, 40, 20, 1, true).translate(0, 20, 0);
+    this.beamGeo = new THREE.CylinderGeometry(1.6, 1.6, 40, 24, 8, true).translate(0, 20, 0);
     this.ringGeo = new THREE.TorusGeometry(2.4, 0.18, 6, 32).rotateX(Math.PI / 2);
     this.markers = [];
     this.cashGeo = new THREE.BoxGeometry(0.7, 0.35, 0.4);
-    this.cashMat = new THREE.MeshToonMaterial({ color: '#3fdc6a', emissive: '#1b6b30' });
-    this.ammoMat = new THREE.MeshToonMaterial({ color: '#ffb02e', emissive: '#6b4a10' });
-    this.heartMat = new THREE.MeshToonMaterial({ color: '#ff3d7f', emissive: '#6b1030' });
+    this.cashMat = new THREE.MeshStandardMaterial({ color: '#3fdc6a', emissive: '#1b6b30' });
+    this.ammoMat = new THREE.MeshStandardMaterial({ color: '#ffb02e', emissive: '#6b4a10' });
+    this.heartMat = new THREE.MeshStandardMaterial({ color: '#ff3d7f', emissive: '#6b1030' });
   },
   spawn(x, y, z, vx, vy, vz, life, size, color, grav = 0, grow = 0, drag = 0) {
     if (parts.length >= MAXP) parts.shift();
@@ -81,10 +81,12 @@ export const FX = {
   health(x, z) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.4), this.heartMat); m.position.set(x, groundAt(x, z, 0) + 0.7, z); this.scene.add(m); G.pickups.push({ mesh: m, kind: 'health', amt: 50, t: 0, persist: true }); },
   // tall coloured beam for mission start / destination
   marker(x, z, color = '#ffb02e', y = null) {
-    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { c: { value: new THREE.Color(color) } },
+      vertexShader: 'varying float vY; void main(){ vY = position.y/40.; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+      fragmentShader: 'uniform vec3 c; varying float vY; void main(){ float a = pow(1.-vY, 3.)*.55; gl_FragColor = vec4(c*1.6, a); }' });
     const g = new THREE.Group();
     const beam = new THREE.Mesh(this.beamGeo, mat); g.add(beam);
-    const ring = new THREE.Mesh(this.ringGeo, new THREE.MeshBasicMaterial({ color })); ring.position.y = 0.25; g.add(ring);
+    const ring = new THREE.Mesh(this.ringGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(2.2) })); ring.position.y = 0.25; g.add(ring);
     g.position.set(x, y ?? groundAt(x, z, 0), z); this.scene.add(g);
     const mk = { g, ring, x, z, remove: () => { this.scene.remove(g); const i = this.markers.indexOf(mk); if (i >= 0) this.markers.splice(i, 1); } };
     this.markers.push(mk); return mk;
