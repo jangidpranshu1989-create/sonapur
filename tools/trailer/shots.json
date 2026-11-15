@@ -1,0 +1,238 @@
+[
+ {
+  "n": "s1_sky",
+  "dur": 3.2,
+  "setup": "(()=>{const G=__G;G.hideMarkers=true;G.clock=17.0*60;G.weatherSys.set('clear');})()",
+  "cam": [
+   [
+    340,
+    150,
+    440
+   ],
+   [
+    250,
+    112,
+    330
+   ],
+   [
+    0,
+    60,
+    0
+   ],
+   [
+    0,
+    48,
+    0
+   ],
+   50
+  ]
+ },
+ {
+  "n": "s2_bridge",
+  "dur": 2.6,
+  "setup": "(()=>{const G=__G;G.clock=17.5*60;})()",
+  "cam": [
+   [
+    -690,
+    85,
+    830
+   ],
+   [
+    -730,
+    75,
+    800
+   ],
+   [
+    -960,
+    0,
+    560
+   ],
+   [
+    -980,
+    0,
+    545
+   ],
+   50
+  ]
+ },
+ {
+  "n": "s3_car",
+  "dur": 3.0,
+  "warm": 300,
+  "setup": "(()=>{const G=__G,D=__dbg;G.clock=17.4*60;const v=new D.Vehicle('sports',-520,-56,Math.PI/2,'#ff3d7f');D.PlayerCtl.enter(v);v.speed=32;D.Input.keys.KeyW=true;window.__car=v;})()",
+  "cam": [
+   [
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    0
+   ],
+   55
+  ],
+  "each": "(()=>{const c=__car.pos,t=__t;__G.cineCam={pos:[c.x-16+t*20,c.y+2.2,c.z+11-t*3],look:[c.x+3,c.y+0.7,c.z],k:1000,fov:50}})()"
+ },
+ {
+  "n": "s4_rain",
+  "dur": 2.6,
+  "warm": 3000,
+  "setup": "(()=>{const G=__G,D=__dbg,P=G.player;if(P.vehicle)D.PlayerCtl.exit();D.Input.keys.KeyW=false;G.clock=21.3*60;G.weatherSys.set('storm');P.pos.set(-866,P.pos.y,622);P.heading=0;G.camYaw=Math.PI;})()",
+  "cam": [
+   [
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    0
+   ],
+   50
+  ],
+  "each": "(()=>{const D=__dbg,P=__G.player,h=P.heading,t=__t;D.Input.keys.KeyW=__t>0;__G.cineCam={pos:[P.pos.x+Math.sin(h)*(3.6-t*0.6)+0.6,P.pos.y+1.25,P.pos.z+Math.cos(h)*(3.6-t*0.6)],look:[P.pos.x,P.pos.y+1.35,P.pos.z],k:1000,fov:45}})()"
+ },
+ {
+  "n": "s5_chase",
+  "dur": 3.0,
+  "warm": 300,
+  "setup": "(()=>{const G=__G,D=__dbg,P=G.player;G.hideMarkers=true;D.Input.keys.KeyW=false;D.Input.keys.KeyJ=false;G.weatherSys.set('clear');G.clock=17.3*60;const v=new D.Vehicle('super',1050,65,Math.PI/2);D.PlayerCtl.enter(v);v.speed=36;D.Input.keys.KeyW=true;window.__car=v;window.__cops=[0,1].map(i=>{const c=new D.Vehicle('police',1038-i*9,65+(i?-3.5:3),Math.PI/2);c.sirenOn=true;return c;});G.wanted=3;})()",
+  "cam": [
+   [
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    0
+   ],
+   55
+  ],
+  "each": "(()=>{const v=__car,c=v.pos,t=__t;__cops.forEach((p,i)=>{p.pos.x=c.x-10-i*8+Math.sin(t*6+i)*0.6;p.pos.z=c.z+(i?-3.2:3.2);p.pos.y=c.y;p.heading=Math.PI/2;p.speed=v.speed;p.sirenOn=true;});__G.cineCam={pos:[c.x+9-t*4,c.y+2.3,c.z+11],look:[c.x-1,c.y+0.9,c.z-1],k:1000,fov:50}})()"
+ },
+ {
+  "n": "s6_gun",
+  "dur": 2.6,
+  "warm": 600,
+  "setup": "(()=>{const G=__G,D=__dbg,P=G.player;D.Input.keys.KeyW=false;if(P.vehicle)D.PlayerCtl.exit();D.Input.keys.KeyW=false;(window.__cops||[]).forEach(c=>{c.pos.set(9999,0,9999)});G.wanted=0;G.clock=17.7*60;P.pos.set(-878,0,560);P.heading=0;G.ammo.smg=500;P.setWeapon('smg');window.__goons=[0,1,2].map(i=>{const g=new D.Actor('goon','goon',-881+i*3,571+i*1.5,{weapon:'pistol',hp:5000,hostile:true,accuracy:0.03});g.alerted=true;return g;});})()",
+  "cam": [
+   [
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    0
+   ],
+   50
+  ],
+  "each": "(()=>{const D=__dbg,P=__G.player,h=P.heading,t=__t;D.Input.keys.KeyW=false;D.Input.keys.KeyJ=__t>0&&((__t*40)|0)%2===0;const sx=Math.sin(h),cz=Math.cos(h);__G.cineCam={pos:[P.pos.x-sx*(4.6-t)+cz*0.9,P.pos.y+1.8,P.pos.z-cz*(4.6-t)-sx*0.9],look:[P.pos.x+sx*8,P.pos.y+1.1,P.pos.z+cz*8],k:1000,fov:55}})()"
+ },
+ {
+  "n": "s7_kneel",
+  "dur": 3.0,
+  "warm": 300,
+  "setup": "(()=>{const G=__G,D=__dbg,P=G.player;D.Input.keys.KeyJ=false;(window.__goons||[]).forEach(g=>{g.pos.set(9999,0,9999)});G.clock=17.85*60;P.pos.set(-872,0,660);P.heading=0;P.setWeapon('fists');P.anim.handsUp=true;G.wanted=3;const pc=new D.Vehicle('police',-878,668,2.4);pc.sirenOn=true;window.__pc=pc;window.__kc=[0,1].map(i=>{const c=D.spawnCop(-872+(i?4:-4),668);c.hostile=false;c.cine=true;c.setWeapon('pistol');return c;});})()",
+  "cam": [
+   [
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    0
+   ],
+   50
+  ],
+  "each": "(()=>{const P=__G.player,t=__t;P.anim.handsUp=true;P.anim.kneel=t>0.25;P.vel.set(0,0);__pc.sirenOn=true;__kc.forEach((c,i)=>{const a=Math.PI+(i?0.6:-0.6),r=1.4+(1-t)*3.5;c.pos.x=P.pos.x+Math.sin(a)*r;c.pos.z=P.pos.z+Math.cos(a)*r;c.face&&c.face(P.pos.x,P.pos.z,1,1);c.anim.aim=true;c.anim.speed=t<0.85?1:0;});const a=-0.4+t*0.8;__G.cineCam={pos:[P.pos.x+Math.sin(a)*5.2,P.pos.y+1.8,P.pos.z+Math.cos(a)*5.2],look:[P.pos.x,P.pos.y+0.9,P.pos.z],k:1000,fov:50}})()"
+ },
+ {
+  "n": "s8_squad",
+  "dur": 3.4,
+  "warm": 800,
+  "setup": "(()=>{const G=__G,D=__dbg,P=G.player;if(P.vehicle)D.PlayerCtl.exit();D.Input.keys.KeyW=false;P.anim.handsUp=false;P.anim.kneel=false;G.wanted=0;(window.__kc||[]).forEach(c=>{c.mesh.visible=false;c.dead=true});G.clock=17.6*60;G.weatherSys.set('clear');P.pos.set(-878,0,600);P.heading=Math.PI;window.__sq=['kabir','riya','meera','goon'].map((l,i)=>{const a=new D.Actor('npc',l,-878+(i<2?-1.6-i*1.5:1.6+(i-2)*1.5),600+0.8+Math.abs(i%2)*0.6,{hp:999});a.friendly=true;a.heading=Math.PI;return a;});})()",
+  "cam": [
+   [
+    -878,
+    1.5,
+    596.5
+   ],
+   [
+    -878,
+    4,
+    588
+   ],
+   [
+    -878,
+    1.3,
+    600
+   ],
+   [
+    -878,
+    1.6,
+    600
+   ],
+   50
+  ],
+  "each": "(()=>{const P=__G.player;P.heading=Math.PI;(__sq||[]).forEach(a=>{a.heading=Math.PI;a.vel&&a.vel.set(0,0)});})()"
+ }
+]

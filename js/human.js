@@ -20,7 +20,7 @@ export const LOOKS = {
   daggun: { g: 'm', skin: '#a8754e', hair: 'Hair_SimpleParted', hc: '#0c0a0a', beard: true, top: 'kurta', tc: '#efe9dc', inner: '#efe9dc', pants: '#efe9dc', shoes: '#1a1210', long: true, build: 1.1, chain: true },
   vikram: { g: 'm', skin: '#b98560', hair: 'Hair_Buzzed', hc: '#120d0b', beard: true, top: 'police', tc: '#b39a68', pants: '#a08a5c', shoes: '#1c1410' },
   goon: { g: 'm', skin: '#9c6a46', hair: 'Hair_Buzzed', hc: '#0c0a0a', beard: true, top: 'jacket', tc: '#1c1c20', inner: '#6a1a2a', pants: '#1a1c22', shoes: '#141414', long: true },
-  cop: { g: 'm', skin: '#b98560', hair: 'Hair_Buzzed', hc: '#120d0b', beard: false, top: 'police', tc: '#b39a68', pants: '#a08a5c', shoes: '#1c1410' },
+  cop: { g: 'm', skin: '#8f5f40', hair: 'Hair_Buzzed', hc: '#120d0b', beard: false, top: 'police', tc: '#7d6a3e', pants: '#5e4f2e', shoes: '#1c1410' },
   soldier: { g: 'm', skin: '#9c6b48', hair: 'Hair_Buzzed', hc: '#120d0b', beard: false, top: 'police', tc: '#4b5320', pants: '#3f4724', shoes: '#15120e' },
 };
 export function randomLook(seed) {
