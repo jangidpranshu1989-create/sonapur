@@ -92,10 +92,10 @@ export const Life = {
         }
         for (const f of FOOD) if (near(f.x, f.z, 3.2)) opts.push([`${f.name} — khaana ${fmt(60)}`, () => this.eat(f)]);
         if (near(POI.stall.x + 6, POI.stall.z - 2, 3.5) && this.npcs.maa) opts.push(['Maa ka tiffin (free)', () => this.eat({ name: 'Maa ka tiffin', free: true })]);
-        if (near(POI.gunshop.x, POI.gunshop.z, 3.5)) opts.push(['Shastra Bhandar kholo', () => this.gunshop()]);
+        if (near(POI.gunshop.x, POI.gunshop.z, 7)) opts.push(['Shastra Bhandar kholo', () => this.gunshop()]);
         if (near(POI.home.x, POI.home.z, 3.2) && !G.missions.active) opts.push(['Ghar mein aaram karo (sona)', () => this.sleep()]);
       }
-      if (G.venues && !G.missions.active) for (const op of G.venues.options(pp, near)) opts.push(op);
+      if (G.venues) for (const op of G.venues.options(pp, near)) opts.push(op);
       if (opts.length) best = opts[0];
     }
     this.current = best;

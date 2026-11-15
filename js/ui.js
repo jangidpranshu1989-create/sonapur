@@ -60,7 +60,7 @@ export const UI = {
   openMap() { if (G.mode !== 'play') return; this.overlay = 'mapview'; $('mapview').classList.remove('hidden'); G.paused = true; requestAnimationFrame(() => this.drawBig()); },
   openPhone() { if (G.mode !== 'play') return; this.overlay = 'phone'; $('phone').classList.remove('hidden'); G.paused = true; this.phoneHome(); G.audio?.ui('phone'); },
   phoneHome() { $('phone-home').classList.remove('hidden'); $('phone-app').classList.add('hidden'); const hh = Math.floor(G.clock / 60) % 24, mm = Math.floor(G.clock % 60); $('phone-clock').textContent = `${pad(hh)}:${pad(mm)}`; $('phone-date').innerHTML = `${pad(hh)}:${pad(mm)}<small>Din ${G.day} · Sonapur</small>`; },
-  openApp(a) { G.audio?.ui(); if (a === 'map') { this.closeOverlay('phone'); this.openMap(); return; } if (a === 'online') { this.closeOverlay('phone'); G.net?.open(); return; } this.tab = a; $('phone-home').classList.add('hidden'); $('phone-app').classList.remove('hidden'); $('ph-apptitle').textContent = { contacts: 'Contacts', msgs: 'Messages', levels: 'Missions', jobs: 'Kaam', radio: 'Radio', stats: 'Arjun Rathore', settings: 'Settings', credits: 'Credits' }[a]; this.renderPhone(); },
+  openApp(a) { G.audio?.ui(); if (a === 'map') { this.closeOverlay('phone'); this.openMap(); return; } if (a === 'online') { this.closeOverlay('phone'); G.net?.open(); return; } this.tab = a; $('phone-home').classList.add('hidden'); $('phone-app').classList.remove('hidden'); $('ph-apptitle').textContent = { contacts: 'Contacts', msgs: 'Messages', levels: 'Missions', jobs: 'Kaam', radio: 'Radio', stats: 'Arjun Rathore', settings: 'Settings', credits: 'Credits', places: 'Jagah — kahan kya hai', guide: 'Kaise khelein' }[a]; this.renderPhone(); },
   openShop(title, items) { this.overlay = 'shop'; $('shop-title').textContent = title; this.shopItems = items; $('shop').classList.remove('hidden'); G.paused = true; this.renderShop(); },
   closeOverlay(id) { $(id).classList.add('hidden'); this.overlay = null; G.paused = false; G.audio?.ui(); Input.endFrame(); },
   pause(on) { if (on && G.mode !== 'play') return; $('pause').classList.toggle('hidden', !on); G.paused = on; if (!on) this.overlay = null; else this.overlay = 'pause'; },
@@ -81,6 +81,8 @@ export const UI = {
   },
   renderPhone() {
     const body = $('phone-body'); const T = this.tab; let h = '';
+    if (T === 'places' && G.places) { G.places.renderApp(body); return; }
+    if (T === 'guide' && G.places) { G.places.renderGuide(body); return; }
     const bondLabel = (v) => v >= 90 ? 'Jaan se pyaara' : v >= 70 ? 'Bahut kareeb' : v >= 50 ? 'Theek-thaak' : v >= 30 ? 'Naraaz' : v > 0 ? 'Doori' : 'Ajnabi';
     const stars = (n) => '★'.repeat(n) + `<i>${'★'.repeat(3 - n)}</i>`;
     if (T === 'contacts') {

@@ -123,7 +123,7 @@ export const Venues = {
   // ---------------------------------------------------------------- interaction prompts
   options(pp, near) {
     const E = eco(), o = [], P = G.player, onFoot = !P.vehicle;
-    const at = (v, r = 4) => near(v.x, v.z, r);
+    const at = (v, r = 7) => near(v.x, v.z, r);
     if (onFoot) {
       if (at(VENUE.mall)) { o.push(['Kesar Mall — Kapde kharido', () => this.clothes()]); }
       if (at(VENUE.gym)) o.push(['Iron Akhada — Gym', () => this.gym()]);

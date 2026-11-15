@@ -6,7 +6,7 @@ import { toon, OUTLINE, canvasTex, clamp, lerp, angDiff, B } from './toon.js';
 import { vehicleCollisions, Vehicle, LIGHT_MAT, TAIL_MAT } from './vehicle.js';
 import { initRender, resizeRender, dayNight, updateRender, renderFrame, addLampGlows, R } from './render.js';
 import { loadHumanAssets } from './human.js';
-import { updateFighter, updateFriend, updateStatic, actorVsVehicles } from './actors.js';
+import { Actor, updateFighter, updateFriend, updateStatic, actorVsVehicles } from './actors.js';
 import { Traffic, Police, spawnCop } from './traffic.js';
 import { JAIL_GATE } from './world.js';
 import { FX } from './fx.js';
@@ -20,6 +20,7 @@ import { Orient } from './orient.js';
 import { Weather } from './weather.js';
 import { Venues } from './venues.js';
 import { Net } from './net.js';
+import { Places } from './places.js';
 
 const $ = (id) => document.getElementById(id);
 G.fx = FX; G.audio = Audio; G.police = Police; G.ui = UI; G.missions = Missions; G.life = Life; G.diary = [];
@@ -103,7 +104,7 @@ const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 function updateCamera(dt) {
   const P = G.player;
   if (G.cineCam) {
-    const cc = G.cineCam; camPos.lerp(new THREE.Vector3(...cc.pos), Math.min(1, dt * 3)); camera.position.copy(camPos); camLook.lerp(new THREE.Vector3(...cc.look), Math.min(1, dt * 3)); camera.lookAt(camLook);
+    const cc = G.cineCam, k = Math.min(1, dt * (cc.k || 3)); camPos.lerp(new THREE.Vector3(...cc.pos), k); camera.position.copy(camPos); camLook.lerp(new THREE.Vector3(...cc.look), k); camera.lookAt(camLook); if (cc.fov && camera.fov !== cc.fov) { camera.fov = cc.fov; camera.updateProjectionMatrix(); }
     return;
   }
   const sens = 0.0055 * G.settings.sens;
@@ -276,7 +277,7 @@ async function build() {
   await loadHumanAssets((p) => progress(0.9 + p * 0.08));
   createPlayer(POI.station.x - 6, POI.station.z - 0.5);
   G.player.heading = G.camYaw = Math.atan2(20, -12);
-  UI.init(); Input.init(); G.weatherSys = Weather; Net.init();
+  UI.init(); Input.init(); G.weatherSys = Weather; Net.init(); Places.init();
   // pre-warm traffic around the player
   for (let i = 0; i < 40; i++) { Traffic.carT = 0; Traffic.pedT = 0; Traffic.parkT = 0; Traffic.update(0.02); }
   progress(1, 'Chalo!');
@@ -346,7 +347,7 @@ function step(dt) {
   FX.update(dt); Missions.update(dt); Life.update(dt); UI.update(dt); Audio.update(dt);
   updateCamera(dt);
   dayNightTick();
-  Weather.update(dt, camera); Venues.update(dt);
+  Weather.update(dt, camera); Venues.update(dt); Places.update(dt);
   updateRender(dt, camera);
   if (P.vehicle) { const v = P.vehicle; headlight.position.set(v.pos.x + Math.sin(v.heading) * 2, v.pos.y + 1.2, v.pos.z + Math.cos(v.heading) * 2); headlight.target.position.set(v.pos.x + Math.sin(v.heading) * 25, v.pos.y, v.pos.z + Math.cos(v.heading) * 25); }
   Input.endFrame();
@@ -354,7 +355,7 @@ function step(dt) {
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (!G.manualTime) step(dt);
-  if (built) renderFrame();
+  if (built && !G.manualTime) renderFrame();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -378,4 +379,4 @@ window.render_game_to_text = () => {
     bonds: G.bonds,
   });
 };
-window.__G = G; window.__dbg = { PlayerCtl, Vehicle, Input };
+window.__G = G; window.__dbg = { PlayerCtl, Vehicle, Input, spawnCop, Police, Actor };
