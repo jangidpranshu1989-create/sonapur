@@ -1,5 +1,6 @@
 import { G } from './state.js';
 import { MAPI, POI, FOOD, gpsRoute, areaAt, DISTRICT_NAME } from './city.js';
+import { GRAPH } from './region.js';
 import { WEAPONS } from './actors.js';
 import { Input } from './input.js';
 import { Orient } from './orient.js';
@@ -22,18 +23,33 @@ export const UI = {
     $('btn-resume').addEventListener('click', () => this.pause(false));
     $('btn-pmap').addEventListener('click', () => { this.pause(false); this.openMap(); });
     $('btn-pphone').addEventListener('click', () => { this.pause(false); this.openPhone(); });
+    $('btn-pnet')?.addEventListener('click', () => { this.pause(false); G.net?.open(); });
     for (const b of document.querySelectorAll('[data-close]')) b.addEventListener('click', () => this.closeOverlay(b.dataset.close));
     for (const b of document.querySelectorAll('[data-app]')) b.addEventListener('click', () => this.openApp(b.dataset.app));
     $('ph-back').addEventListener('click', () => this.phoneHome());
     $('phone').addEventListener('pointerdown', (e) => { if (e.target.id === 'phone') this.closeOverlay('phone'); });
     $('results').addEventListener('pointerdown', (e) => { e.stopPropagation(); this.hideResults(); });
     this.sp = $('speedo'); this.spc = this.sp.getContext('2d');
-    this.big.addEventListener('click', (e) => {
-      const [lx, ly] = Orient.local(e, this.big); const v = this.bigView;
-      const x = v.x0 + lx / this.big.clientWidth * v.w, z = v.z0 + ly / this.big.clientHeight * v.h;
-      if (G.waypoint && Math.hypot(G.waypoint.x - x, G.waypoint.z - z) < 30) G.waypoint = null; else G.waypoint = { x, z };
-      this.drawBig(); G.audio?.ui();
-    });
+    { // big map: drag = pan, wheel/pinch = zoom, tap = waypoint
+      const ptrs = new Map(); let moved = 0, pinch0 = 0, z0 = 1;
+      const toWorld = (lx, ly) => { const v = this.bigView; return [v.x0 + lx / this.big.clientWidth * v.w, v.z0 + ly / this.big.clientHeight * v.h]; };
+      this.big.addEventListener('pointerdown', (e) => { e.preventDefault(); this.big.setPointerCapture?.(e.pointerId); ptrs.set(e.pointerId, Orient.local(e, this.big)); moved = 0; if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); z0 = this.mapZ; } });
+      this.big.addEventListener('pointermove', (e) => {
+        if (!ptrs.has(e.pointerId)) return; const p = Orient.local(e, this.big), q = ptrs.get(e.pointerId); ptrs.set(e.pointerId, p);
+        if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); this.zoomMap(z0 * d / Math.max(20, pinch0) / this.mapZ, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); moved = 99; return; }
+        const dx = p[0] - q[0], dy = p[1] - q[1]; moved += Math.abs(dx) + Math.abs(dy);
+        if (moved > 6) { const v = this.bigView; this.mapC.x -= dx / this.big.clientWidth * v.w; this.mapC.z -= dy / this.big.clientHeight * v.h; this.drawBig(); }
+      });
+      const up = (e) => {
+        if (!ptrs.has(e.pointerId)) return; const p = ptrs.get(e.pointerId); ptrs.delete(e.pointerId);
+        if (moved <= 6 && ptrs.size === 0) { const [x, z] = toWorld(p[0], p[1]); if (G.waypoint && Math.hypot(G.waypoint.x - x, G.waypoint.z - z) < 30 / this.mapZ) G.waypoint = null; else G.waypoint = { x, z }; this.drawBig(); G.audio?.ui(); }
+      };
+      this.big.addEventListener('pointerup', up); this.big.addEventListener('pointercancel', (e) => ptrs.delete(e.pointerId));
+      this.big.addEventListener('wheel', (e) => { e.preventDefault(); const [lx, ly] = Orient.local(e, this.big); this.zoomMap(Math.exp(-e.deltaY * 0.0015), lx, ly); }, { passive: false });
+      document.querySelectorAll('[data-mapz]').forEach(b => b.addEventListener('click', () => { const k = b.dataset.mapz; if (k === 'me') { const P = G.player, pp = P.vehicle ? P.vehicle.pos : P.pos; this.mapC = { x: pp.x, z: pp.z }; this.mapZ = Math.max(this.mapZ, 3); this.drawBig(); } else this.zoomMap(k === '+' ? 1.6 : 1 / 1.6, this.big.clientWidth / 2, this.big.clientHeight / 2); }));
+      document.querySelectorAll('[data-mapcat]').forEach(b => b.addEventListener('click', () => { const k = b.dataset.mapcat; this.mapHide[k] = !this.mapHide[k]; b.classList.toggle('off', !!this.mapHide[k]); this.drawBig(); }));
+      this.mapZ = 1; this.mapC = { x: MAPI.x0 + MAPI.w / 2, z: MAPI.z0 + MAPI.h / 2 }; this.mapHide = {};
+    }
     $('dialogue').addEventListener('pointerdown', (e) => { e.preventDefault(); G.dlgAdvance = true; });
     this.tab = 'contacts'; G.msgs = G.msgs || [];
     this.lastArea = '';
@@ -44,7 +60,7 @@ export const UI = {
   openMap() { if (G.mode !== 'play') return; this.overlay = 'mapview'; $('mapview').classList.remove('hidden'); G.paused = true; requestAnimationFrame(() => this.drawBig()); },
   openPhone() { if (G.mode !== 'play') return; this.overlay = 'phone'; $('phone').classList.remove('hidden'); G.paused = true; this.phoneHome(); G.audio?.ui('phone'); },
   phoneHome() { $('phone-home').classList.remove('hidden'); $('phone-app').classList.add('hidden'); const hh = Math.floor(G.clock / 60) % 24, mm = Math.floor(G.clock % 60); $('phone-clock').textContent = `${pad(hh)}:${pad(mm)}`; $('phone-date').innerHTML = `${pad(hh)}:${pad(mm)}<small>Din ${G.day} · Sonapur</small>`; },
-  openApp(a) { G.audio?.ui(); if (a === 'map') { this.closeOverlay('phone'); this.openMap(); return; } this.tab = a; $('phone-home').classList.add('hidden'); $('phone-app').classList.remove('hidden'); $('ph-apptitle').textContent = { contacts: 'Contacts', msgs: 'Messages', levels: 'Missions', jobs: 'Kaam', radio: 'Radio', stats: 'Arjun Rathore', settings: 'Settings', credits: 'Credits' }[a]; this.renderPhone(); },
+  openApp(a) { G.audio?.ui(); if (a === 'map') { this.closeOverlay('phone'); this.openMap(); return; } if (a === 'online') { this.closeOverlay('phone'); G.net?.open(); return; } this.tab = a; $('phone-home').classList.add('hidden'); $('phone-app').classList.remove('hidden'); $('ph-apptitle').textContent = { contacts: 'Contacts', msgs: 'Messages', levels: 'Missions', jobs: 'Kaam', radio: 'Radio', stats: 'Arjun Rathore', settings: 'Settings', credits: 'Credits' }[a]; this.renderPhone(); },
   openShop(title, items) { this.overlay = 'shop'; $('shop-title').textContent = title; this.shopItems = items; $('shop').classList.remove('hidden'); G.paused = true; this.renderShop(); },
   closeOverlay(id) { $(id).classList.add('hidden'); this.overlay = null; G.paused = false; G.audio?.ui(); Input.endFrame(); },
   pause(on) { if (on && G.mode !== 'play') return; $('pause').classList.toggle('hidden', !on); G.paused = on; if (!on) this.overlay = null; else this.overlay = 'pause'; },
@@ -106,7 +122,11 @@ export const UI = {
       h += `<div class="stat-grid">${[['Missions', S.missions], ['Dushman dhere', S.kills], ['Gaadiyan churayi', S.carsStolen], ['Drive (km)', (S.distDriven / 1000).toFixed(1)], ['Paidal (km)', (S.distWalked / 1000).toFixed(1)], ['Nishana %', S.shots ? Math.round(S.hits / S.shots * 100) : 0], ['Pakde gaye', S.busted], ['Khallas', S.wasted], ['Kamaaya', fmt(S.earned)], ['Kharcha', fmt(S.spent)]].map(([a, b]) => `<div class="stat"><small>${a}</small><b>${b}</b></div>`).join('')}</div>`;
     } else if (T === 'settings') {
       const seg = (k, opts) => `<div class="seg">${opts.map(([v, l]) => `<button data-set="${k}" data-v="${v}" class="${String(G.settings[k] ?? G[k]) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-      h += `<div class="set-row"><span>Graphics</span>${seg('quality', [['low', 'Low'], ['medium', 'Med'], ['high', 'High']])}</div>`;
+      h += `<div class="set-row"><span>Graphics</span>${seg('quality', [['low', 'Low'], ['medium', 'Med'], ['high', 'High'], ['ultra', 'Ultra']])}</div>`;
+      h += `<div class="set-row"><span>Steering</span>${seg('steer', [['buttons', 'Buttons'], ['tilt', 'Tilt phone']])}</div>`;
+      h += `<div class="set-row"><span>Driving assist (ESC/TC)</span>${seg('assist', [[true, 'On'], [false, 'Off']])}</div>`;
+      h += `<div class="set-row"><span>Car camera</span>${seg('cam', [[0, 'Chase'], [1, 'Paas'], [2, 'Bonnet']])}</div>`;
+      h += `<div class="set-row"><span>Mausam</span>${seg('weather', [['live', 'Live (Mumbai)'], ['dynamic', 'Badalta'], ['clear', 'Saaf'], ['rain', 'Barish'], ['storm', 'Toofan']])}</div>`;
       h += `<div class="set-row"><span>Music</span>${seg('music', [[true, 'On'], [false, 'Off']])}</div>`;
       h += `<div class="set-row"><span>Awaaz (SFX)</span>${seg('sfx', [[true, 'On'], [false, 'Off']])}</div>`;
       h += `<div class="set-row"><span>FPS dikhao</span>${seg('fps', [[true, 'On'], [false, 'Off']])}</div>`;
@@ -125,7 +145,8 @@ export const UI = {
     body.querySelectorAll('[data-st]').forEach(b => b.addEventListener('click', () => { G.audio?.setStation(+b.dataset.st); this.renderPhone(); }));
     body.querySelectorAll('[data-set]').forEach(b => b.addEventListener('click', () => {
       const k = b.dataset.set; let v = b.dataset.v; v = v === 'true' ? true : v === 'false' ? false : isNaN(+v) ? v : +v;
-      if (k === 'quality') G.game.setQuality(v); else G.settings[k] = v;
+      if (k === 'quality') G.game.setQuality(v); else if (k === 'weather') { if (G.net?.online && !G.net.isHost()) { this.toast('Online room me mausam host tay karta hai', 'warn'); return; } G.weatherSys?.set(v); } else G.settings[k] = v;
+      if (k === 'steer') { document.body.classList.toggle('tilt', v === 'tilt'); if (v === 'tilt' && window.DeviceOrientationEvent?.requestPermission) DeviceOrientationEvent.requestPermission().catch(() => {}); }
       G.audio?.applySettings(); this.renderPhone();
     }));
     body.querySelector('[data-gpshome]')?.addEventListener('click', () => { G.waypoint = { x: POI.home.x, z: POI.home.z }; this.closeOverlay('phone'); });
@@ -191,7 +212,7 @@ export const UI = {
   drawSpeedo(dt) {
     const v = G.player?.vehicle; if (!v) return; this.spT = (this.spT || 0) - dt; if (this.spT > 0) return; this.spT = 1 / 30;
     const c = this.spc, W = 300, cx = 150, cy = 150, R = 128;
-    const kmh = Math.abs(v.speed) * 3.6, top = Math.ceil(v.spec.max * 3.6 / 40) * 40;
+    const kmh = Math.abs(v.speed) * 3.6, top = Math.ceil((v.ph ? v.ph.p.vmax * 0.92 : v.spec.max) * 3.6 / 40) * 40;
     const a0 = Math.PI * 0.75, a1 = Math.PI * 2.25, ang = (k) => a0 + (a1 - a0) * Math.min(1, k / top);
     c.clearRect(0, 0, W, W);
     c.beginPath(); c.arc(cx, cy, R + 8, 0, 7); c.fillStyle = 'rgba(0,0,0,.5)'; c.fill();
@@ -209,7 +230,16 @@ export const UI = {
     c.beginPath(); c.moveTo(cx - Math.cos(a) * 14, cy - Math.sin(a) * 14); c.lineTo(cx + Math.cos(a) * (R - 18), cy + Math.sin(a) * (R - 18)); c.stroke();
     c.fillStyle = '#111'; c.beginPath(); c.arc(cx, cy, 10, 0, 7); c.fill();
     c.fillStyle = '#fff'; c.font = '600 54px Oswald, sans-serif'; c.fillText(String(Math.round(kmh)), cx, cy + 52);
-    const gear = v.speed < -0.5 ? 'R' : kmh < 2 ? 'N' : String(1 + Math.min(5, Math.floor(Math.abs(v.speed) / v.spec.max * 5.99)));
+    const gear = v.gearN ? (v.gearN < 0 ? 'R' : kmh < 1 && !(v.throttle > 0.05) ? 'N' : String(v.gearN)) : v.speed < -0.5 ? 'R' : kmh < 2 ? 'N' : String(1 + Math.min(5, Math.floor(Math.abs(v.speed) / v.spec.max * 5.99)));
+    if (v.ph) { // tachometer ring
+      const red = v.ph.p.red, x = Math.min(1.05, v.rpm / (red * 1.08)), b0 = Math.PI * 0.8, b1 = Math.PI * 2.2;
+      c.lineWidth = 5; c.strokeStyle = 'rgba(255,255,255,.1)'; c.beginPath(); c.arc(cx, cy, R - 62, b0, b1); c.stroke();
+      c.strokeStyle = x > 0.86 ? '#ff3b30' : '#7fd0ff'; c.beginPath(); c.arc(cx, cy, R - 62, b0, b0 + (b1 - b0) * x); c.stroke();
+      c.font = '600 13px Oswald, sans-serif'; c.fillStyle = 'rgba(255,255,255,.55)'; c.fillText('x1000 RPM ' + (v.rpm / 1000).toFixed(1), cx, cy + 22);
+      c.font = '700 12px Oswald, sans-serif';
+      c.fillStyle = v.ph.abs ? '#f0c24b' : 'rgba(255,255,255,.18)'; c.fillText('ABS', cx - 46, cy - 12);
+      c.fillStyle = (v.ph.tc || v.ph.esc) ? '#f0c24b' : 'rgba(255,255,255,.18)'; c.fillText('ESC', cx + 46, cy - 12);
+    }
     c.font = '500 18px Oswald, sans-serif'; c.fillStyle = '#aaa'; c.fillText('KM/H', cx, cy + 86);
     c.fillStyle = '#f0c24b'; c.font = '600 26px Oswald, sans-serif'; c.fillText(gear, cx, cy - 46);
     const hp = Math.max(0, v.hp / v.maxHp); c.fillStyle = 'rgba(255,255,255,.15)'; c.fillRect(cx - 40, cy + 104, 80, 5); c.fillStyle = hp < 0.3 ? '#d8423c' : '#5fae5a'; c.fillRect(cx - 40, cy + 104, 80 * hp, 5);
@@ -250,7 +280,7 @@ export const UI = {
     e.st.style.width = Math.max(0, G.stamina / (100 + G.skills.stamina) * 100) + '%';
     e.hu.style.width = Math.max(0, G.hunger) + '%';
     const hh = Math.floor(G.clock / 60) % 24, mm = Math.floor(G.clock % 60);
-    const ct = `${pad(hh)}:${pad(mm)}`; if (e.clock.textContent !== ct) e.clock.textContent = ct;
+    const ct = `${pad(hh)}:${pad(mm)}` + (G.weather && G.weather.rain > 0.08 ? ' · ' + G.weather.label : ''); if (e.clock.textContent !== ct) e.clock.textContent = ct;
     const mt = fmt(G.money); if (e.money.textContent !== mt) e.money.textContent = mt;
     const wt = '★'.repeat(G.wanted) + '☆'.repeat(5 - G.wanted);
     if (e.wanted.textContent !== wt) e.wanted.textContent = wt;
@@ -258,6 +288,11 @@ export const UI = {
     const W = WEAPONS[P.weapon]; if (e.wn.textContent !== W.name) e.wn.textContent = W.name;
     const at = W.melee ? '' : String(G.ammo[P.weapon]); if (e.wa.textContent !== at) e.wa.textContent = at;
     e.reticle.classList.toggle('hidden', !(P.weapon !== 'fists' && G.mode === 'play'));
+    // surrender button
+    { const sb = this.sbtn || (this.sbtn = document.getElementById('btn-surrender'));
+      this.copNearT = (this.copNearT || 0) - dt;
+      if (this.copNearT <= 0) { this.copNearT = 0.4; this.copNear = G.wanted > 0 && !P.vehicle && G.mode === 'play' && G.actors.some(a => a.kind === 'cop' && !a.dead && Math.hypot(a.pos.x - P.pos.x, a.pos.z - P.pos.z) < 40); }
+      if (sb) sb.classList.toggle('hidden', !this.copNear); }
     // fps
     this.frames++; this.fpsT += dt;
     if (this.fpsT > 0.5) { e.fps.textContent = Math.round(this.frames / this.fpsT) + ' FPS'; this.frames = 0; this.fpsT = 0; }
@@ -274,6 +309,8 @@ export const UI = {
     for (const k of ['home', 'hospital', 'police', 'gunshop', 'garage']) { const p = POI[k]; out.push({ x: p.x, z: p.z, c: p.color, s: 4, icon: { home: 'H', hospital: '+', police: 'P', gunshop: 'G', garage: 'K' }[k] }); }
     for (const f of FOOD) out.push({ x: f.x, z: f.z, c: '#c9ff5c', s: 2.5 });
     for (const b of G.missions.blips()) out.push(b);
+    if (G.venues) for (const b of G.venues.blips()) out.push(b);
+    if (G.net) for (const b of G.net.blips()) out.push(b);
     return out;
   },
   route() {
@@ -316,26 +353,68 @@ export const UI = {
     c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, -14); c.lineTo(10, 11); c.lineTo(0, 6); c.lineTo(-10, 11); c.closePath(); c.fill(); c.stroke(); c.restore();
     if (G.wanted > 0) { c.strokeStyle = (G.time * 3 | 0) % 2 ? 'rgba(255,32,64,.85)' : 'rgba(42,107,255,.85)'; c.lineWidth = 10; c.strokeRect(5, 5, W - 10, H - 10); }
   },
+  zoomMap(f, lx, ly) {
+    const v = this.bigView; if (!v) return; const wx = v.x0 + lx / this.big.clientWidth * v.w, wz = v.z0 + ly / this.big.clientHeight * v.h;
+    const nz = Math.max(1, Math.min(14, this.mapZ * f)); const r = this.mapZ / nz;
+    this.mapC.x = wx + (this.mapC.x - wx) * r; this.mapC.z = wz + (this.mapC.z - wz) * r; this.mapZ = nz; this.drawBig();
+  },
+  mapLabels() {
+    if (this._labels) return this._labels; const acc = {};
+    for (let x = MAPI.x0 + 30; x < MAPI.x0 + MAPI.w; x += 50) for (let z = MAPI.z0 + 30; z < MAPI.z0 + MAPI.h; z += 50) { const a = areaAt(x, z); if (!a || a === 'sea' || a === 'belt' || a === 'countryside') continue; const o = acc[a] || (acc[a] = { x: 0, z: 0, n: 0 }); o.x += x; o.z += z; o.n++; }
+    this._labels = Object.entries(acc).filter(([, o]) => o.n > 3).map(([k, o]) => ({ name: DISTRICT_NAME[k] || k, x: o.x / o.n, z: o.z / o.n, big: o.n > 60 }));
+    return this._labels;
+  },
   drawBig() {
     const cv = this.big; const r = { width: cv.clientWidth, height: cv.clientHeight }; if (!r.width) return;
-    const dpr = Math.min(2, devicePixelRatio || 1); cv.width = r.width * dpr; cv.height = r.height * dpr;
-    const c = this.bigc; const P = G.player;
-    // fit whole map preserving aspect
-    const aw = MAPI.w, ah = MAPI.h; const k = Math.min(cv.width / aw, cv.height / ah);
-    const vw = cv.width / k, vh = cv.height / k; const x0 = MAPI.x0 + (aw - vw) / 2, z0 = MAPI.z0 + (ah - vh) / 2;
+    const dpr = Math.min(2, devicePixelRatio || 1); if (cv.width !== Math.round(r.width * dpr)) { cv.width = r.width * dpr; cv.height = r.height * dpr; }
+    const c = this.bigc; const P = G.player; const Z = this.mapZ || 1;
+    const aw = MAPI.w, ah = MAPI.h; const k = Math.min(cv.width / aw, cv.height / ah) * Z;
+    const vw = cv.width / k, vh = cv.height / k;
+    this.mapC.x = Math.max(MAPI.x0 + vw / 2 - 200, Math.min(MAPI.x0 + aw - vw / 2 + 200, this.mapC.x)); this.mapC.z = Math.max(MAPI.z0 + vh / 2 - 200, Math.min(MAPI.z0 + ah - vh / 2 + 200, this.mapC.z));
+    if (Z <= 1.001) { this.mapC.x = MAPI.x0 + aw / 2; this.mapC.z = MAPI.z0 + ah / 2; }
+    const x0 = this.mapC.x - vw / 2, z0 = this.mapC.z - vh / 2;
     this.bigView = { x0, z0, w: vw, h: vh };
     c.fillStyle = '#1d4e7a'; c.fillRect(0, 0, cv.width, cv.height);
     c.save(); c.scale(k, k); c.translate(-x0, -z0);
+    c.imageSmoothingEnabled = true;
     if (this.mapImg) c.drawImage(this.mapImg, MAPI.x0, MAPI.z0, MAPI.w, MAPI.h);
+    const px = 1 / k; // one screen pixel in world units
+    // crisp vector roads when zoomed in
+    if (Z > 2.2 && GRAPH.edges.length) {
+      const col = { exp: '#ffc94a', ring: '#ffe08a', byp: '#ffe08a', city: '#f2f2ee', svc: '#d8d8d0', town: '#f6efe2' };
+      for (const pass of [0, 1]) for (const e of GRAPH.edges) {
+        const A = GRAPH.nodes[e.a], B = GRAPH.nodes[e.b]; if (Math.max(A.x, B.x) < x0 - 50 || Math.min(A.x, B.x) > x0 + vw + 50 || Math.max(A.z, B.z) < z0 - 50 || Math.min(A.z, B.z) > z0 + vh + 50) continue;
+        const w = (e.hw || 6) * 2; c.lineCap = 'round'; c.lineJoin = 'round';
+        c.strokeStyle = pass ? (e.elev ? '#ff9d3a' : col[e.kind] || '#eee') : 'rgba(20,16,30,.55)'; c.lineWidth = pass ? Math.max(w, 2.5 * px) : Math.max(w, 2.5 * px) + 3 * px;
+        c.beginPath(); c.moveTo(A.x, A.z); c.lineTo(B.x, B.z); c.stroke();
+      }
+    }
     const rt = this.route();
-    if (rt) { c.strokeStyle = rt.color; c.lineWidth = 7; c.beginPath(); rt.pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.stroke(); }
-    c.font = '700 26px Rajdhani, sans-serif'; c.textAlign = 'center';
-    for (const b of this.blips()) { c.fillStyle = b.c; c.strokeStyle = '#140c26'; c.lineWidth = 4; c.beginPath(); c.arc(b.x, b.z, (b.s || 4) * 3.2, 0, 7); c.fill(); c.stroke(); if (b.icon) { c.fillStyle = '#140c26'; c.fillText(b.icon, b.x, b.z + 8); } if (b.label) { c.fillStyle = '#fff'; c.fillText(b.label, b.x, b.z - 22); } }
-    for (const [k2, p] of Object.entries(POI)) if (['home', 'hospital', 'police', 'gunshop', 'garage', 'stall', 'times', 'college'].includes(k2)) { c.fillStyle = 'rgba(255,255,255,.85)'; c.font = '600 20px Rajdhani, sans-serif'; c.fillText(p.name, p.x, p.z + 34); }
-    if (G.waypoint) { c.fillStyle = '#c77dff'; c.strokeStyle = '#fff'; c.lineWidth = 4; c.beginPath(); c.arc(G.waypoint.x, G.waypoint.z, 14, 0, 7); c.fill(); c.stroke(); }
-    const pp = P.vehicle ? P.vehicle.pos : P.pos;
-    c.translate(pp.x, pp.z); c.rotate(-P.heading + Math.PI); c.fillStyle = '#fff'; c.strokeStyle = '#140c26'; c.lineWidth = 5; c.beginPath(); c.moveTo(0, -26); c.lineTo(18, 20); c.lineTo(0, 10); c.lineTo(-18, 20); c.closePath(); c.fill(); c.stroke();
+    if (rt) { c.strokeStyle = rt.color; c.lineWidth = Math.max(7, 5 * px); c.lineJoin = 'round'; c.lineCap = 'round'; c.beginPath(); rt.pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.stroke(); }
+    // district labels
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    { const boxes = []; c.lineJoin = 'round'; c.miterLimit = 2;
+      for (const L of [...this.mapLabels()].sort((a, b) => b.big - a.big)) { if (!L.big && Z < 2) continue; const fs = (L.big ? 15 : 12) * px * dpr; c.font = `700 ${Math.round(fs)}px Oswald, sans-serif`; const t = L.name.toUpperCase(); const w = c.measureText(t).width;
+        const bx = { x0: L.x - w / 2 - 4 * px, x1: L.x + w / 2 + 4 * px, z0: L.z - fs * 0.7, z1: L.z + fs * 0.7 };
+        if (boxes.some(o => o.x0 < bx.x1 && o.x1 > bx.x0 && o.z0 < bx.z1 && o.z1 > bx.z0)) continue; boxes.push(bx);
+        c.lineWidth = 3.5 * px * dpr; c.strokeStyle = 'rgba(10,8,20,.8)'; c.strokeText(t, L.x, L.z); c.fillStyle = 'rgba(255,255,255,.94)'; c.fillText(t, L.x, L.z); } }
+    // blips (screen-constant size)
+    const hide = this.mapHide || {};
+    for (const b of this.blips()) {
+      if (hide[b.cat || 'misc']) continue; const R = (b.s || 4) * 2.4 * px * dpr;
+      c.fillStyle = b.c; c.strokeStyle = '#140c26'; c.lineWidth = 2.2 * px * dpr; c.beginPath(); c.arc(b.x, b.z, R, 0, 7); c.fill(); c.stroke();
+      if (b.icon) { c.fillStyle = '#140c26'; c.font = `700 ${Math.round(R * 1.25)}px Rajdhani, sans-serif`; c.fillText(b.icon, b.x, b.z + R * 0.08); }
+      if (b.label && (Z >= 2.5 || b.edge)) { c.font = `600 ${Math.round(12 * px * dpr)}px Rajdhani, sans-serif`; c.lineWidth = 3 * px * dpr; c.lineJoin = 'round'; c.strokeStyle = 'rgba(10,8,20,.8)'; c.strokeText(b.label, b.x, b.z - R * 1.9); c.fillStyle = '#fff'; c.fillText(b.label, b.x, b.z - R * 1.9); }
+    }
+    if (!hide.misc) for (const [k2, p] of Object.entries(POI)) if (['home', 'hospital', 'police', 'gunshop', 'garage', 'stall', 'times', 'college'].includes(k2) && Z >= 1.8) { c.fillStyle = 'rgba(255,255,255,.88)'; c.font = `600 ${Math.round(12 * px * dpr)}px Rajdhani, sans-serif`; c.fillText(p.name, p.x, p.z + 16 * px * dpr); }
+    if (G.waypoint) { c.fillStyle = '#c77dff'; c.strokeStyle = '#fff'; c.lineWidth = 3 * px * dpr; c.beginPath(); c.arc(G.waypoint.x, G.waypoint.z, 8 * px * dpr, 0, 7); c.fill(); c.stroke(); }
+    const pp = P.vehicle ? P.vehicle.pos : P.pos; const S = px * dpr;
+    c.translate(pp.x, pp.z); c.rotate(-P.heading + Math.PI); c.fillStyle = '#fff'; c.strokeStyle = '#140c26'; c.lineWidth = 3 * S; c.beginPath(); c.moveTo(0, -15 * S); c.lineTo(10 * S, 11 * S); c.lineTo(0, 6 * S); c.lineTo(-10 * S, 11 * S); c.closePath(); c.fill(); c.stroke();
     c.restore();
+    // scale bar
+    const m = [50, 100, 250, 500, 1000, 2000].find(v => v * k / dpr > 70) || 2000; const bw = m * k;
+    c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(12 * dpr, cv.height - 30 * dpr, bw + 16 * dpr, 20 * dpr); c.fillStyle = '#fff'; c.fillRect(20 * dpr, cv.height - 16 * dpr, bw, 3 * dpr);
+    c.font = `600 ${11 * dpr}px Rajdhani, sans-serif`; c.textAlign = 'left'; c.fillText(m >= 1000 ? m / 1000 + ' km' : m + ' m', 22 * dpr, cv.height - 22 * dpr);
   },
 };
 export { fmt };

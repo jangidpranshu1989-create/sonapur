@@ -36,7 +36,8 @@
     </div>
     <p class="tagline">Ek sheher. Ek parivaar. Ek badla.</p>
     <div class="title-actions">
-      <button id="btn-start" class="btn-primary">Khel Shuru Karo</button>
+      <button id="btn-start" class="btn-primary">Kahani (Story)</button>
+      <div class="title-row"><button id="btn-free" class="btn-ghost">Free Roam</button><button id="btn-online" class="btn-ghost">Online · Dosto ke saath</button></div>
       <div class="quality" role="group" aria-label="Graphics quality">
         <span>Graphics</span>
         <button data-q="low">Low</button>
@@ -105,13 +106,29 @@
 <section id="controls" class="hidden">
   <div id="joy-zone" class="joy-zone"><div id="joy" class="joy idle"><div id="joy-knob" class="joy-knob"></div></div></div>
   <div id="look-zone" class="look-zone"></div>
-  <div class="btns">
-    <button class="cbtn big fire" data-btn="fire" aria-label="Fire">FIRE</button>
-    <button class="cbtn jump" data-btn="jump" aria-label="Jump"><span class="foot-only">JUMP</span><span class="car-only">BRAKE</span></button>
-    <button class="cbtn sprint" data-btn="sprint" aria-label="Sprint"><span class="foot-only">DAUD</span><span class="car-only">HORN</span></button>
-    <button class="cbtn enter" data-btn="enter" aria-label="Gaadi">GAADI</button>
-    <button class="cbtn wpn" data-btn="weapon" aria-label="Weapon">WPN</button>
-    <button class="cbtn phone" data-btn="phone" aria-label="Phone">PHONE</button>
+  <div class="btns foot-ui">
+    <button class="cbtn big fire" data-btn="fire" aria-label="Fire"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><path d="M12 1.5v5M12 17.5v5M1.5 12h5M17.5 12h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><b>FIRE</b></button>
+    <button class="cbtn jump" data-btn="jump" aria-label="Jump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l6 7h-4v8h-4v-8H6z" fill="currentColor"/></svg><b>JUMP</b></button>
+    <button class="cbtn sprint" data-btn="sprint" aria-label="Sprint"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="14.5" cy="4" r="2.2" fill="currentColor"/><path d="M8 21l3-6 3 2v5M6 11l3-3h4l3 4h3M11 8l-2 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><b>DAUD</b></button>
+    <button class="cbtn enter" data-btn="enter" aria-label="Gaadi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15l1.6-5A2 2 0 017.5 8.6h9a2 2 0 011.9 1.4L20 15v4h-2.2v-1.6H6.2V19H4z" fill="currentColor"/><circle cx="7.6" cy="15" r="1.3" fill="#000"/><circle cx="16.4" cy="15" r="1.3" fill="#000"/></svg><b>GAADI</b></button>
+    <button class="cbtn wpn" data-btn="weapon" aria-label="Weapon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h15l1-2h2v5h-6l-1.5 2H11l-1 6H6l1-6H3z" fill="currentColor"/></svg></button>
+    <button class="cbtn phone" data-btn="phone" aria-label="Phone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.5 18.5h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+    <button class="cbtn surrender hidden" id="btn-surrender" data-btn="surrender" aria-label="Surrender"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V5.5a1.3 1.3 0 012.6 0V10M9.6 10V4a1.3 1.3 0 012.6 0v6M12.2 10V4.6a1.3 1.3 0 012.6 0V11M14.8 11V7a1.3 1.3 0 012.6 0v6.5c0 4-2.6 7-6.2 7-2.4 0-3.8-1.2-5-3L4 13.3a1.4 1.4 0 012.2-1.6L7 12.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>HAATH UPAR</b></button>
+  </div>
+  <div class="car-ui" id="car-ui">
+    <div class="steer-pad" id="steer-pad">
+      <button class="sbtn left" data-steer="-1" aria-label="Left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 4L7 12l8.5 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="sbtn right" data-steer="1" aria-label="Right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4L17 12l-8.5 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+    <div class="pedals">
+      <button class="pedal brake" data-pedal="brake" aria-label="Brake"><i></i><b>BRAKE</b><span class="pfill"></span></button>
+      <button class="pedal gas" data-pedal="gas" aria-label="Gas"><i></i><b>GAS</b><span class="pfill"></span></button>
+    </div>
+    <button class="cbtn hb" data-btn="handbrake" aria-label="Handbrake"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M6.5 7.5a7.5 7.5 0 1011 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><text x="12" y="18" font-size="6.5" text-anchor="middle" fill="currentColor" font-family="Oswald,sans-serif" font-weight="600">P</text></svg></button>
+    <button class="cbtn horn" data-btn="horn" aria-label="Horn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4h3l6 4V6L6 10z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 010 7M18 6a8.5 8.5 0 010 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+    <button class="cbtn cam" data-btn="cam" aria-label="Camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h3l1.8-2.5h8.4L18 8h3v11H3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13.2" r="3.4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+    <button class="cbtn exitcar" data-btn="enter" aria-label="Exit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15l1.6-5A2 2 0 017.5 8.6h9a2 2 0 011.9 1.4L20 15v4h-2.2v-1.6H6.2V19H4z" fill="currentColor"/><circle cx="7.6" cy="15" r="1.3" fill="#000"/><circle cx="16.4" cy="15" r="1.3" fill="#000"/></svg><b>BAHAR</b></button>
+    <button class="cbtn dfire" data-btn="fire" aria-label="Fire"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><path d="M12 1.5v5M12 17.5v5M1.5 12h5M17.5 12h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
   </div>
   <button id="prompt" class="prompt hidden" data-btn="interact"></button>
 </section>
@@ -133,7 +150,7 @@
     <div class="ph-status"><span id="phone-clock">08:00</span><span class="ph-net">Sonapur 5G<i></i><i></i><i></i><b></b></span></div>
     <div id="phone-home" class="ph-home">
       <div class="ph-date" id="phone-date"></div>
-      <div class="ph-grid"><button class="app-ic" data-app="contacts"><span style="background:#34c759"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0Z"/></svg></span><small>Contacts</small></button><button class="app-ic" data-app="msgs"><span style="background:#0a84ff"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 5h16v11H8l-4 3Z"/></svg></span><small>Messages</small></button><button class="app-ic" data-app="levels"><span style="background:#ff9f0a"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M5 3v18M5 4h12l-3 4 3 4H5"/></svg></span><small>Missions</small></button><button class="app-ic" data-app="jobs"><span style="background:#ff375f"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 8h16v11H4zM9 8V5h6v3"/></svg></span><small>Kaam</small></button><button class="app-ic" data-app="map"><span style="background:#30d158"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2Z M9 4v14 M15 6v14"/></svg></span><small>Naksha</small></button><button class="app-ic" data-app="radio"><span style="background:#bf5af2"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 9h16v11H4z M7 9l10-5"/><circle cx="9" cy="14.5" r="2.5"/></svg></span><small>Radio</small></button><button class="app-ic" data-app="stats"><span style="background:#64d2ff"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><small>Arjun</small></button><button class="app-ic" data-app="settings"><span style="background:#8e8e93"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></span><small>Settings</small></button><button class="app-ic" data-app="credits"><span style="background:#ffd60a"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7Z"/></svg></span><small>Credits</small></button></div>
+      <div class="ph-grid"><button class="app-ic" data-app="contacts"><span style="background:#34c759"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0Z"/></svg></span><small>Contacts</small></button><button class="app-ic" data-app="msgs"><span style="background:#0a84ff"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 5h16v11H8l-4 3Z"/></svg></span><small>Messages</small></button><button class="app-ic" data-app="levels"><span style="background:#ff9f0a"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M5 3v18M5 4h12l-3 4 3 4H5"/></svg></span><small>Missions</small></button><button class="app-ic" data-app="jobs"><span style="background:#ff375f"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 8h16v11H4zM9 8V5h6v3"/></svg></span><small>Kaam</small></button><button class="app-ic" data-app="map"><span style="background:#30d158"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2Z M9 4v14 M15 6v14"/></svg></span><small>Naksha</small></button><button class="app-ic" data-app="radio"><span style="background:#bf5af2"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 9h16v11H4z M7 9l10-5"/><circle cx="9" cy="14.5" r="2.5"/></svg></span><small>Radio</small></button><button class="app-ic" data-app="stats"><span style="background:#64d2ff"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><small>Arjun</small></button><button class="app-ic" data-app="settings"><span style="background:#8e8e93"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></span><small>Settings</small></button><button class="app-ic" data-app="online"><span style="background:#1fbf6a"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M2 20a6 6 0 0 1 12 0M10 20a6 6 0 0 1 12 0"/></svg></span><small>Online</small></button><button class="app-ic" data-app="credits"><span style="background:#ffd60a"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7Z"/></svg></span><small>Credits</small></button></div>
       <div class="ph-dock"><button class="icon-btn" data-close="phone" aria-label="Phone band karo">Band karo</button></div>
     </div>
     <div id="phone-app" class="ph-app hidden">
@@ -146,10 +163,13 @@
 <!-- MAP -->
 <section id="mapview" class="overlay hidden">
   <div class="map-panel">
-    <div class="map-head"><span>Sonapur — Naksha</span><span class="map-tip">Tap karke waypoint lagao</span><button class="icon-btn" data-close="mapview" aria-label="Close">✕</button></div>
-    <canvas id="bigmap"></canvas>
+    <div class="map-head"><span>Sonapur Pradesh — Naksha</span><span class="map-tip">Drag = ghumao · Pinch/scroll = zoom · Tap = waypoint</span><button class="icon-btn" data-close="mapview" aria-label="Close">✕</button></div>
+    <div class="map-wrap"><canvas id="bigmap"></canvas>
+      <div class="map-zoom"><button class="icon-btn" data-mapz="+" aria-label="Zoom in">+</button><button class="icon-btn" data-mapz="-" aria-label="Zoom out">−</button><button class="icon-btn" data-mapz="me" aria-label="Meri location">◎</button></div>
+    </div>
     <div class="legend">
-      <span><i style="background:#ffb02e"></i>Mission</span><span><i style="background:#2de2c8"></i>Ghar</span><span><i style="background:#7ad1ff"></i>Police</span><span><i style="background:#ff6b9a"></i>Hospital</span><span><i style="background:#c9ff5c"></i>Dukaan / Khaana</span>
+      <button data-mapcat="misc"><i style="background:#ffb02e"></i>Mission / Shahar</button><button data-mapcat="venue"><i style="background:#ff6fa8"></i>Dukaan · Gym · Club · Office</button><button data-mapcat="prop"><i style="background:#2de2c8"></i>Aapki property</button><button data-mapcat="job"><i style="background:#5aa0ff"></i>Naukri</button><button data-mapcat="net"><i style="background:#39ff88"></i>Online dost</button>
+      <span class="lg-road"><i style="background:#ffc94a"></i>NH-48</span><span class="lg-road"><i style="background:#ff9d3a"></i>Flyover</span>
     </div>
   </div>
 </section>
@@ -169,9 +189,18 @@
     <button class="btn-primary" id="btn-resume">Wapas Khelo</button>
     <button class="btn-ghost" id="btn-pmap">Naksha</button>
     <button class="btn-ghost" id="btn-pphone">Phone</button>
+    <button class="btn-ghost" id="btn-pnet">Online (Dost / Rooms)</button>
     <div class="pause-help">WASD · Mouse drag · Shift · Space · F · J · Q · E · M · P</div>
   </div>
 </section>
+
+<section id="netview" class="overlay hidden">
+  <div class="panel net-panel">
+    <div class="map-head"><span>Online — Dosto ke saath (max 10 / room)</span><button class="icon-btn" id="net-close" aria-label="Close">✕</button></div>
+    <div id="net-body" class="net-body"></div>
+  </div>
+</section>
+<div id="net-chat" class="net-chat hidden"></div>
 
 <!-- DEATH -->
 <section id="death" class="screen-fx hidden"><div id="death-t" class="death-t">KHALLAS</div><div id="death-s" class="death-s"></div></section>

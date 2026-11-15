@@ -17,3 +17,14 @@ Original prompt: Mobile ke liye GTA 5 jaisa (copy nahi) full 3D open-world crime
 - iFruit-style phone: contacts (calls do things), messages, missions, jobs, map, radio, stats, settings (save code), credits.
 - Forced landscape via CSS rotation on portrait touch devices. Forza-style speedo, rect minimap.
 - City: utility poles with sagging wires in old-city districts.
+
+## v3 (Nov 2026)
+- Hyper-real car physics (carphys.js: Pacejka bicycle model, ABS/TC/ESC, rain grip), pedals + steer pad / tilt, 3 car cams, rpm engine audio.
+- Sonapur Pradesh region (region.js): NH-48 expressway, ring road, bypass, 3 flyovers, Rajgarh, Kesar Nagar, Cantonment, Central Jail, sea face; graph-based traffic.
+- Police/army system: roadblocks 4★, army 5★, surrender cinematic, jail sentence/fines.
+- Live + dynamic weather (weather.js), rain shader, wet roads, lightning; settings toggle.
+- Free-roam life sim (venues.js): clothes, gym, dating, property, car dealer biz, bodyguards, jobs with attendance/salary, CEO track, bank, politics/rally, mafia/turf, gangs, races.
+- Big map: pan/zoom/pinch, vector roads, labels with collision, filters, waypoint.
+- Realistic on-foot gait (analog speeds, momentum, pivot slowdown).
+- Real online multiplayer (net.js): Trystero WebRTC rooms, max 10, public lobby, invite code/link, friends, chat, PvP, host time/weather sync. Verified with two headless browsers.
+- Native Android (Capacitor 7): android/, immersive landscape, haptics, autosave, native preset, offline three.js; GitHub Actions builds the APK.

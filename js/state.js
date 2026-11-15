@@ -17,14 +17,15 @@ export const G = {
   respect: 0,
   bonds: { maa: 60, riya: 70, kabir: 55, meera: 0 },
   stats: { kills: 0, copKills: 0, distDriven: 0, distWalked: 0, carsStolen: 0, shots: 0, hits: 0, missions: 0, busted: 0, wasted: 0, spent: 0, earned: 0 },
-  weapons: { fists: true, pistol: false, smg: false },
-  ammo: { pistol: 0, smg: 0 },
+  weapons: { fists: true, pistol: false, smg: false, shotgun: false, rifle: false },
+  ammo: { pistol: 0, smg: 0, shotgun: 0, rifle: 0 },
   armor: 0,
-  settings: { music: true, sfx: true, fps: true, sens: 1 },
+  settings: { music: true, sfx: true, fps: true, sens: 1, steer: 'buttons', assist: true, cam: 0 },
   flags: {},
 };
 export const QUALITY = {
   low: { pr: 1, shadows: true, shadowMap: 1024, shadowR: 45, peds: 9, traffic: 8, fogFar: 520, outlineDist: 35, clouds: 10, prMax: 1, bloomScale: 0.35, post: true, leafCards: 10, aniso: 2 },
   medium: { pr: 1.5, shadows: true, shadowMap: 2048, shadowR: 70, peds: 15, traffic: 13, fogFar: 760, outlineDist: 60, clouds: 18, prMax: 1.5, bloomScale: 0.5, post: true, leafCards: 14, aniso: 4 },
+  ultra: { pr: 2, shadows: true, shadowMap: 4096, shadowR: 120, peds: 28, traffic: 24, fogFar: 1300, outlineDist: 140, clouds: 30, prMax: 2.5, bloomScale: 0.6, post: true, leafCards: 22, aniso: 16 },
   high: { pr: 2, shadows: true, shadowMap: 2048, shadowR: 90, peds: 22, traffic: 18, fogFar: 980, outlineDist: 110, clouds: 26, prMax: 2, bloomScale: 0.5, post: true, leafCards: 18, aniso: 8 },
 };

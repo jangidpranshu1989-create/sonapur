@@ -3,6 +3,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RAMP, OUTLINE, hullOf, colorize, norm, rng, pick, clamp, canvasTex, toon } from './toon.js';
 import { G } from './state.js';
 import { M, buildMaterials, worldUV, walls, FAC, crownGeo, palmCrownGeo, mergeSimple } from './mats.js';
+import { REGION, DECKS, deckY, deckAt, regionBlock, regionArea } from './world.js';
+import { buildRegion, drawRegionMap, graphRoute } from './region.js';
 
 // ------------------------------------------------------------------ LAYOUT
 export const N = 16, STEP = 120, R0 = -900, HRW = 10;
@@ -13,8 +15,8 @@ export const ISLAND = { x: -1400, z: 300, r: 170 };
 export const COAST = -940;
 export const WATER_Y = -1.3;
 export const METRO = { x: 300, y: 15, road: 10 };
-export const BOUNDS = { x0: -1580, x1: 995, z0: -995, z1: 995 };
-export const MAPI = { x0: -1600, z0: -1000, w: 2600, h: 2000, s: 0.5 };
+export const BOUNDS = { x0: -1580, x1: 3880, z0: -995, z1: 2380 };
+export const MAPI = { x0: -1600, z0: -1050, w: 5560, h: 3500, s: 0.5 };
 
 export function district(bi, bj) {
   if (bi === 0) return bj >= 10 ? 'seaface' : bj <= 3 ? 'suburb' : 'docks';
@@ -30,6 +32,7 @@ export const DISTRICT_NAME = {
   mid: 'Lal Bagh', docks: 'Bandar Docks', seaface: 'Sea Face', island: 'Daggun Island', bridge: 'Sonapur Sea Link', sea: 'Arabian Sea', belt: 'Green Belt',
 };
 export function areaAt(x, z) {
+  if (x > 1000) { const a = regionArea(x, z); if (a) { DISTRICT_NAME[a.id] = a.name; return a.id; } }
   if (onBridge(x, z)) return 'bridge';
   if (onIsland(x, z)) return 'island';
   if (x < COAST) return 'sea';
@@ -141,28 +144,27 @@ export function onBridge(x, z) { return x < COAST + 2 && x > BRIDGE.x1 - 2 && Ma
 export function onIsland(x, z) { const dx = x - ISLAND.x, dz = z - ISLAND.z; return dx * dx + dz * dz < ISLAND.r * ISLAND.r; }
 export function isLand(x, z) {
   if (x >= COAST && x <= 1000 && z >= -1000 && z <= 1000) return true;
+  if (x >= REGION.x0 - 1 && x <= REGION.x1 && z >= REGION.z0 && z <= REGION.z1) return true;
   return onBridge(x, z) || onIsland(x, z);
 }
 export function flyDeckY(x) { const ax = Math.abs(x); if (ax > FLY.end) return -1; return ax <= FLY.deck ? FLY.h : FLY.h * (FLY.end - ax) / (FLY.end - FLY.deck); }
 export const surf = { fly: false };
 export function groundAt(x, z, curY = 0) {
   surf.fly = false;
-  if (Math.abs(z - FLY.z) < FLY.hw + 0.4) {
-    const dy = flyDeckY(x);
-    if (dy > 0 && curY > dy - 2.6) { surf.fly = true; return dy; }
-  }
+  const dk = deckAt(x, z, curY); if (dk > 0) { surf.fly = true; return dk; }
   if (!isLand(x, z)) return -50;
+  if (x > 1000) { const b = regionBlock(x, z); return b && !b.road ? 0.15 : 0; }
   const lx = ((x - R0) % STEP + STEP) % STEP, lz = ((z - R0) % STEP + STEP) % STEP;
   if (x > R0 && x < -R0 && z > R0 && z < -R0 && lx > HRW && lx < STEP - HRW && lz > HRW && lz < STEP - HRW) return 0.15;
   return 0;
 }
 // keep elevated entities inside railings (flyover + bridge). returns true if clamped
 export function railClamp(p, y) {
-  if (y > 1.2) {
-    const dy = flyDeckY(p.x);
-    if (dy > 0 && Math.abs(p.z - FLY.z) < FLY.hw + 1.5 && y > dy - 2.6) {
-      const lim = FLY.hw - 0.9; const dz = p.z - FLY.z;
-      if (Math.abs(dz) > lim) { p.z = FLY.z + Math.sign(dz) * lim; return true; }
+  if (y > 1.2) for (const d of DECKS) {
+    const dy = deckY(d, p.x);
+    if (dy > 1.2 && Math.abs(p.z - d.z) < d.hw + 1.5 && y > dy - 2.6) {
+      const lim = d.hw - 0.9; const dz = p.z - d.z;
+      if (Math.abs(dz) > lim) { p.z = d.z + Math.sign(dz) * lim; return true; }
     }
   }
   if (p.x < COAST && p.x > BRIDGE.x1 + 4 && Math.abs(p.z - BRIDGE.z) < BRIDGE.hw + 3 && y > -0.6) {
@@ -198,6 +200,7 @@ export function roadPath(a, b) {
 }
 // GPS polyline (world points) from (x,z) to target
 export function gpsRoute(x, z, tx, tz) {
+  if (x > 960 || tx > 960) { const g = graphRoute(x, z, tx, tz); if (g) return g; }
   const pts = [];
   let target = [tx, tz];
   const toIsland = tx < COAST - 5;
@@ -330,9 +333,9 @@ export function buildCity(scene, progress = () => { }) {
   const quay = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.4, 2000).translate(COAST + 0.6, -0.2, 0), M.paint); worldUV(quay.geometry, 3); quay.geometry.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(quay.geometry.attributes.position.count * 3).fill(0.7), 3)); scene.add(quay);
 
   // belt beyond ring road
-  for (const [x, z, w, d] of [[0, 950, 1880, 100], [0, -950, 1880, 100], [950, 0, 100, 1800]]) groundBox(x, z, w, d, 0.1, 0.1, '#c8d0b8', 'grass');
+  for (const [x, z, w, d] of [[0, 950, 1880, 100], [0, -950, 1880, 100], [950, -411, 100, 978], [950, 491, 100, 818]]) groundBox(x, z, w, d, 0.1, 0.1, '#c8d0b8', 'grass');
   groundBox(-920, 950, 40, 100, 0.1, 0.1, '#c8d0b8', 'grass'); groundBox(-920, -950, 40, 100, 0.1, 0.1, '#c8d0b8', 'grass');
-  addBox(995, 1010, -1010, 1010, 30); addBox(-1010, 1010, 995, 1010, 30); addBox(-1010, 1010, -1010, -995, 30);
+  addBox(-1010, 1010, 995, 1010, 30); addBox(-1010, 1010, -1010, -995, 30);
 
   progress(0.12, 'Blocks bana rahe hain…');
   // ---------------- blocks
@@ -566,6 +569,8 @@ export function buildCity(scene, progress = () => { }) {
   { const sx = -1010, sz = -240; solid(B3(30, 8, 110, sx, 1, sz), '#2f3a52', sx, sz, 0.15); solid(B3(30.4, 1.4, 110.4, sx, 4.4, sz), '#d9483b', sx, sz, 0); solid(B3(22, 12, 16, sx, 10.5, sz + 40), '#efeaf7', sx, sz, 0.12);
     for (let k = 0; k < 12; k++) solid(B3(6, 2.6, 12, sx - 8 + (k % 3) * 8, 6.3 + Math.floor(k / 6) * 2.6, sz - 40 + (Math.floor(k / 3) % 2) * 26), pick(r, PAL.container), sx, sz, 0.08); }
 
+  progress(0.5, 'Highway aur naye sheher bana rahe hain…');
+  buildRegion({ scene, CH, solid, building, groundBox, mark, rooftop, trees, palms, lamps, addSign, r, PAL, B3, tint, shade, makeSign, setDist: (d) => { curDist = d; } });
   progress(0.6, 'Ped-paudhe laga rahe hain…');
   // ---------------- Trees, palms, lamps (instanced)
   const dummy = new THREE.Object3D();
@@ -814,5 +819,6 @@ function drawMap() {
   // labels
   c.fillStyle = 'rgba(255,255,255,.75)'; c.font = '700 22px Teko, sans-serif'; c.textAlign = 'center';
   for (const [t, x, z] of [['HILL VIEW', -300, -700], ['SONAPUR CENTRAL', 0, 0], ['PURANA BAZAAR', 480, 600], ['KAALA GHODA', 720, -500], ['LAL BAGH', -480, 420], ['BANDAR DOCKS', -840, -150], ['SEA FACE', -840, 760], ['DAGGUN ISLAND', ISLAND.x, ISLAND.z - 200], ['ARABIAN SEA', -1300, -500]]) c.fillText(t, X(x), Z(z));
+  drawRegionMap(c, X, Z, s);
   return cv;
 }

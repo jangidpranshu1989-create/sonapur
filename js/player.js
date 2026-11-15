@@ -40,6 +40,7 @@ export const PlayerCtl = {
     if (P.vehicle) this.drive(dt, canAct); else this.foot(dt, canAct);
     // weapons
     if (canAct && Input.take('weapon')) this.cycleWeapon();
+    if (Input.take('surrender') && G.wanted > 0 && !P.vehicle) G.game?.surrender();
     this.fireCool -= dt;
     if (canAct && (Input.held.fire) && this.fireCool <= 0) this.fire();
     if (this.aimT > 0) this.aimT -= dt;
@@ -57,13 +58,18 @@ export const PlayerCtl = {
     const maxStam = 100 + G.skills.stamina;
     if (sprint) { G.stamina -= dt * 14 * (1 - G.skills.stamina / 200); G.skills.stamina = Math.min(100, G.skills.stamina + dt * 0.05); }
     else G.stamina = Math.min(maxStam, G.stamina + dt * 18);
-    let sp = mag < 0.05 ? 0 : (mag < 0.6 ? 2.2 : 5.0) * (sprint ? 1.6 : 1);
+    // analog gait: walk 0.9-2 m/s, jog ~4.3, sprint ~6.6; heavy guns slow you; sharp turns at speed bleed momentum
+    let sp = mag < 0.05 ? 0 : mag < 0.6 ? 0.9 + mag * 1.9 : 3.2 + (mag - 0.6) * 2.75;
+    if (sprint) sp = 6.6 * (0.9 + G.skills.stamina / 1000);
+    if (P.weapon === 'rifle' || P.weapon === 'shotgun') sp *= 0.92;
+    if (mag > 0.05) { const turn = Math.abs(angDiff(P.heading, Math.atan2(wx, wz))); if (turn > 1.6 && P.anim.speed > 3) sp *= 0.45; }
+    P.accel = sp > P.anim.speed ? (sprint ? 6 : 8) : 10; P.turnRate = sprint ? 6 : 9;
     if (G.hunger < 10) sp *= 0.8;
     const aiming = this.aimT > 0 && P.weapon !== 'fists';
     if (aiming) sp *= 0.6;
     if (!canAct || mag < 0.05) P.move(dt, 0, 0, 0, !aiming); else P.move(dt, wx, wz, sp, !aiming);
     if (aiming) { const t = this.target; const tx = t ? t.pos.x : P.pos.x + Math.sin(y) * 10, tz = t ? t.pos.z : P.pos.z + Math.cos(y) * 10; P.face(tx, tz, dt, 20); }
-    P.anim.aim = aiming; P.anim.twoHand = P.weapon === 'smg';
+    P.anim.aim = aiming; P.anim.twoHand = P.weapon === 'smg' || P.weapon === 'shotgun' || P.weapon === 'rifle';
     P.anim.aimPitch = clamp(-G.camPitch, -0.6, 0.6);
     if (P.anim.speed > 1 && !P.air) { this.stepT -= dt * P.anim.speed; if (this.stepT < 0) { this.stepT = 2.2; G.audio?.step(); } G.stats.distWalked += P.anim.speed * dt; }
     if (canAct && Input.take('jump') && !P.air && !P.swim) { P.vy = 7.2; P.pos.y += 0.05; P.air = true; }
@@ -110,11 +116,13 @@ export const PlayerCtl = {
     const P = G.player, v = P.vehicle;
     P.pos.copy(v.pos); P.heading = v.heading;
     if (v.dead && v.burn > 2.5) { this.exit(); return; }
-    let throttle = canAct ? Input.my : 0, steer = canAct ? Input.mx : 0;
-    const brake = canAct && Input.held.jump;
+    const C = Input.car || {};
+    const ctl = canAct ? { throttle: C.throttle, brake: C.brake, steer: C.steer, handbrake: C.handbrake, digital: C.digital } : { throttle: 0, brake: 0.3, steer: 0 };
     if (canAct && (Input.take('horn') || (Input.held.sprint && !this.honkHeld))) { G.audio?.horn(v); panic(v.pos.x, v.pos.z, 14); }
     this.honkHeld = Input.held.sprint;
-    v.drive(dt, { throttle, steer, brake });
+    if (canAct && Input.take('cam')) { G.settings.cam = ((G.settings.cam || 0) + 1) % 3; G.ui?.toast(['Chase camera', 'Paas camera', 'Bonnet camera'][G.settings.cam]); }
+    if (G.haptic && v.ph && (v.ph.abs || v.slip > 0.25)) G.haptic(8);
+    v.drive(dt, ctl);
     G.stats.distDriven += Math.abs(v.speed) * dt;
     if (Math.abs(v.speed) > 12) G.skills.driving = Math.min(100, G.skills.driving + dt * 0.03);
     if (canAct && Input.take('enter')) { if (Math.abs(v.speed) < 14) this.exit(); }
@@ -122,7 +130,7 @@ export const PlayerCtl = {
     if (v.sink > 1.2) this.exit();
   },
   cycleWeapon() {
-    const order = ['fists', 'pistol', 'smg'].filter(w => G.weapons[w]);
+    const order = ['fists', 'pistol', 'smg', 'shotgun', 'rifle'].filter(w => G.weapons[w]);
     const P = G.player; let i = order.indexOf(P.weapon); i = (i + 1) % order.length;
     P.setWeapon(order[i]); G.audio?.wswitch?.();
   },
@@ -152,7 +160,7 @@ export const PlayerCtl = {
     const t = findTarget(W.range); this.target = t;
     const m = gunMuzzle(P); if (P.vehicle) { m.x = P.vehicle.pos.x; m.y = P.vehicle.pos.y + 1.4; m.z = P.vehicle.pos.z; }
     if (!P.vehicle) { if (t) P.face(t.pos.x, t.pos.z, 1, 1); else P.heading = G.camYaw; }
-    G.audio?.shot(P.weapon, 0); G.shake = Math.max(G.shake || 0, 0.12);
+    G.audio?.shot(P.weapon, 0); G.shake = Math.max(G.shake || 0, 0.12); G.haptic?.(P.weapon === 'pistol' ? 12 : 22);
     let ex, ey, ez;
     if (t) {
       const c = t.center(); const d = Math.hypot(c.x - m.x, c.z - m.z);
@@ -179,7 +187,7 @@ export const PlayerCtl = {
       if (hitV) { hitV.damage(W.dmg * 0.35, 'player'); hitV.lastHitBy = 'player'; G.fx.sparks(ex, ey, ez); if (hitV.driver === 'ai' && hitV.ai && hitV.ai.mode === 'traffic') { hitV.ai.mode = 'flee'; hitV.ai.cruise = 22; } }
       else if (dist < W.range + 7) G.fx.impact(ex, ey, ez);
     }
-    G.fx.tracer(m.x, m.y, m.z, ex, ey, ez);
+    G.fx.tracer(m.x, m.y, m.z, ex, ey, ez); G.net?.shot?.(P.weapon, m, ex, ey, ez);
     if (G.wanted === 0 && !G.flags.missionGunfire) G.police.crime(0.35, 'gunfire');
   },
 };

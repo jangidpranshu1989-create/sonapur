@@ -46,7 +46,31 @@ export const Input = {
       b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up);
     }
 
-    const KM = { KeyF: 'enter', Enter: 'enter', KeyJ: 'fire', KeyQ: 'weapon', KeyE: 'interact', KeyM: 'map', KeyP: 'phone', KeyH: 'horn', Space: 'jump', ShiftLeft: 'sprint', ShiftRight: 'sprint', Escape: 'pause', KeyR: 'reset', KeyT: 'radio' };
+    // ---- driving: steer buttons, analog pedals (slide up/down on pedal = more/less), tilt steering
+    this.pedal = { gas: 0, brake: 0 }; this.pedalT = { gas: 0, brake: 0 }; this.steerBtn = 0; this.tilt = 0;
+    const steerHeld = new Map();
+    for (const b of document.querySelectorAll('[data-steer]')) {
+      const d = +b.dataset.steer;
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); steerHeld.set(e.pointerId, d); b.classList.add('active'); try { b.setPointerCapture(e.pointerId); } catch (_) {} G.audio?.start(); this.touch = true; });
+      const up = (e) => { steerHeld.delete(e.pointerId); b.classList.remove('active'); };
+      b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
+    }
+    this.steerHeldMap = steerHeld;
+    for (const b of document.querySelectorAll('[data-pedal]')) {
+      const k = b.dataset.pedal; let pid = null;
+      const val = (e) => { const [, ly] = Orient.local(e, b); const t = ly / (b.offsetHeight || 100); return Math.max(0.35, Math.min(1, 1.2 - t * 0.75)); };
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); pid = e.pointerId; try { b.setPointerCapture(pid); } catch (_) {} this.pedalT[k] = val(e); b.classList.add('active'); G.audio?.start(); this.touch = true; });
+      b.addEventListener('pointermove', (e) => { if (e.pointerId === pid) this.pedalT[k] = val(e); });
+      const up = (e) => { if (e.pointerId !== pid) return; pid = null; this.pedalT[k] = 0; b.classList.remove('active'); };
+      b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
+    }
+    addEventListener('deviceorientation', (e) => {
+      if (e.beta == null) return; // landscape: beta is left/right tilt
+      const ang = (screen.orientation?.angle ?? window.orientation ?? 90);
+      let t = Math.abs(ang) === 90 ? e.beta * (ang === 90 ? 1 : -1) : e.gamma;
+      this.tilt = Math.max(-1, Math.min(1, t / 28));
+    });
+    const KM = { KeyF: 'enter', Enter: 'enter', KeyJ: 'fire', KeyQ: 'weapon', KeyE: 'interact', KeyM: 'map', KeyP: 'phone', KeyH: 'horn', Space: 'jump', ShiftLeft: 'sprint', ShiftRight: 'sprint', Escape: 'pause', KeyR: 'reset', KeyT: 'radio', KeyC: 'cam', KeyX: 'surrender', ControlLeft: 'handbrake' };
     addEventListener('keydown', (e) => {
       if (e.repeat) { if (this.keys[e.code]) return; }
       this.keys[e.code] = true; const k = KM[e.code];
@@ -70,6 +94,18 @@ export const Input = {
     let ky = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0);
     if (kx || ky) { this.mx = kx; this.my = ky; this.mag = 1; }
     else { this.mx = this.jmx || 0; this.my = this.jmy || 0; this.mag = this.joyMag || 0; }
+    // car controls
+    const dt = 1 / 60;
+    for (const k of ['gas', 'brake']) { const t = this.pedalT[k]; this.pedal[k] += Math.max(-dt * 10, Math.min(dt * 6, t - this.pedal[k])); }
+    let sb = 0; for (const d of (this.steerHeldMap?.values() || [])) sb += d; this.steerBtn = Math.max(-1, Math.min(1, sb));
+    const keyCar = kx || ky;
+    this.car = {
+      throttle: keyCar ? Math.max(0, ky) : this.pedal.gas,
+      brake: keyCar ? Math.max(0, -ky) : this.pedal.brake,
+      steer: kx ? kx : (G.settings.steer === 'tilt' && this.touch ? this.tilt : this.steerBtn),
+      digital: !!kx || (G.settings.steer !== 'tilt' || !this.touch),
+      handbrake: !!(this.held.handbrake || this.keys.Space),
+    };
   },
   take(k) { const v = this.pressed[k]; this.pressed[k] = false; return v; },
   endFrame() { this.pressed = {}; this.lookDX = 0; this.lookDY = 0; },

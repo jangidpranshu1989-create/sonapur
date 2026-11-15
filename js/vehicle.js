@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { clamp, angDiff, rng, pick } from './toon.js';
 import { buildCar, CM } from './carmodel.js';
 import { G } from './state.js';
+import { stepPhys } from './carphys.js';
 import { groundAt, collideWorld, railClamp, surf, isLand, WATER_Y, BOUNDS } from './city.js';
 
 export const SPECS = {
@@ -11,6 +12,9 @@ export const SPECS = {
   police: { len: 4.8, wid: 2.0, h: 1.75, max: 47, acc: 16, grip: 7.5, steer: 1.95, hp: 140, colors: ['#f4f6ff'], name: 'Police SUV' },
   van: { len: 5.2, wid: 2.1, h: 2.3, max: 33, acc: 10, grip: 6, steer: 1.6, hp: 150, colors: ['#1c1a24', '#e9e6ef', '#5b8e7d'], name: 'Van' },
   rickshaw: { len: 2.9, wid: 1.4, h: 1.95, max: 24, acc: 9, grip: 6.5, steer: 2.5, hp: 60, colors: ['#ffd60a'], name: 'Auto Rickshaw' },
+  suv: { len: 4.8, wid: 1.98, h: 1.78, max: 50, acc: 14, grip: 7.2, steer: 1.9, hp: 140, colors: ['#111316', '#f2f2f2', '#6b7078', '#3a4a5e', '#7a1e22'], name: 'Thar SUV' },
+  super: { len: 4.6, wid: 2.02, h: 1.1, max: 90, acc: 26, grip: 9, steer: 2.15, hp: 110, colors: ['#ff6a00', '#c7f000', '#0a0a0c', '#e8e8ea', '#1243ff'], name: 'Vayu GT Supercar' },
+  army: { len: 4.9, wid: 2.05, h: 2.0, max: 38, acc: 12, grip: 7, steer: 1.7, hp: 260, colors: ['#4b5320'], name: 'Army Jeep' },
   bus: { len: 11, wid: 2.6, h: 3.3, max: 26, acc: 6, grip: 5, steer: 1.2, hp: 220, colors: ['#d62828'], name: 'BEST Bus' },
 };
 export const TRAFFIC_MIX = ['sedan', 'sedan', 'sedan', 'taxi', 'taxi', 'rickshaw', 'rickshaw', 'van', 'sports', 'bus'];
@@ -58,6 +62,8 @@ export class Vehicle {
   drive(dt, ctl) {
     const s = this.spec;
     if (this.dead) { ctl = { throttle: 0, steer: 0, brake: true }; }
+    if (this.driver === 'player' || this.netPhys) { if (this.dead) ctl = { throttle: 0, brake: 1, steer: 0 }; stepPhys(this, dt, ctl); this.physics(dt); return; }
+    if (this.ph) { this.ph = null; }
     const skill = this.driver === 'player' ? 1 + G.skills.driving / 400 : 1;
     const thr = ctl.throttle || 0;
     if (thr > 0) { if (this.speed < -0.5) this.speed += s.acc * 2.2 * thr * dt; else this.speed += s.acc * thr * skill * dt * (1 - Math.max(0, this.speed) / (s.max * skill) * 0.85); }
@@ -105,7 +111,7 @@ export class Vehicle {
         this.pos.x += dx; this.pos.z += dz;
         const along = Math.abs(fx * h.nx + fz * h.nz);
         impact = Math.max(impact, Math.abs(this.speed) * along);
-        this.speed *= 1 - 0.75 * along; this.lat *= 0.5;
+        this.speed *= 1 - 0.75 * along; this.lat *= 0.5; if (this.ph) this.ph.r *= 0.5;
       }
     }
     if (railClamp(this.pos, this.pos.y)) { this.speed *= 0.985; this.lat *= 0.3; }
@@ -121,11 +127,11 @@ export class Vehicle {
     else if (!this.dead && this.hp < this.maxHp * 0.3 && Math.random() < dt * 4) G.fx?.smoke(this.pos.x + fx * this.spec.len * 0.4, this.pos.y + 1, this.pos.z + fz * this.spec.len * 0.4);
     // suspension: squat/dive + body roll on the body only
     const acc = dt > 0 ? (this.speed - this.lastSpeed) / dt : 0; this.lastSpeed = this.speed;
-    this.bodyPitch += (clamp(acc * 0.004, -0.05, 0.05) - this.bodyPitch) * Math.min(1, dt * 7);
-    this.bodyRoll += (clamp(this.yawRate * this.speed * 0.0045, -0.06, 0.06) - this.bodyRoll) * Math.min(1, dt * 6);
+    this.bodyPitch += (clamp((this.ph ? this.ph.ax * 0.006 : acc * 0.004), -0.05, 0.05) - this.bodyPitch) * Math.min(1, dt * 7);
+    this.bodyRoll += (clamp(this.ph ? this.ph.ay * 0.0075 * (this.ph.p.cg / 0.55) : this.yawRate * this.speed * 0.0045, -0.07, 0.07) - this.bodyRoll) * Math.min(1, dt * 6);
     if (this.body && (this.distToCam || 0) < 80) this.body.rotation.set(-this.bodyPitch, 0, this.bodyRoll);
     // skid marks + tyre smoke
-    const sliding = Math.abs(this.lat) > 2.2 || (this.braking && Math.abs(this.speed) > 9) || (this.driver === 'player' && acc > 11 && this.speed < 12 && this.speed > 1);
+    const sliding = this.ph ? ((this.slip > 0.14 && Math.abs(this.speed) > 4) || (this.ph.spin > 0.05 && Math.abs(this.speed) > 0.5) || (this.braking && !this.ph.abs && Math.abs(this.speed) > 6 && this.ph.st !== undefined && false)) : Math.abs(this.lat) > 2.2 || (this.braking && Math.abs(this.speed) > 9) || (this.driver === 'player' && acc > 11 && this.speed < 12 && this.speed > 1);
     if (sliding && this.pos.y > -2 && (this.distToCam || 0) < 90) {
       this.skidT -= dt;
       if (this.skidT <= 0) {
@@ -133,7 +139,7 @@ export class Vehicle {
         const rz = -this.spec.len * 0.32, hw = this.spec.wid / 2 - 0.14;
         for (const sx of [-1, 1]) skid(this.pos.x + fx * rz - fz * hw * sx, this.pos.y, this.pos.z + fz * rz + fx * hw * sx, this.heading, l);
         if (Math.random() < 0.5) G.fx?.smoke(this.pos.x + fx * rz, this.pos.y + 0.3, this.pos.z + fz * rz);
-        if (this.driver === 'player') G.audio?.skid?.(Math.abs(this.lat) + Math.abs(this.speed) * 0.1);
+        if (this.driver === 'player') G.audio?.skid?.(this.ph ? Math.min(18, this.slip * 70 + this.ph.spin * 40) : Math.abs(this.lat) + Math.abs(this.speed) * 0.1);
       }
     }
   }

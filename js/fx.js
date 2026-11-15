@@ -66,7 +66,7 @@ export const FX = {
     this.boomLight = this.boomLight || (() => { const l = new THREE.PointLight('#ff8a3a', 0, 60); this.scene.add(l); return l; })();
     this.boomLight.position.set(x, y + 2, z); this.boomLight.intensity = 60; this.boomT = 0.5;
     G.audio?.boom(Math.hypot(x - G.camera.position.x, z - G.camera.position.z));
-    const cd = Math.hypot(x - G.camera.position.x, z - G.camera.position.z); G.shake = Math.max(G.shake || 0, Math.max(0, 1 - cd / 60));
+    const cd = Math.hypot(x - G.camera.position.x, z - G.camera.position.z); G.shake = Math.max(G.shake || 0, Math.max(0, 1 - cd / 60)); if (cd < 60) G.haptic?.(Math.round(120 * (1 - cd / 60)));
     // radius damage
     for (const a of G.actors) { if (a.dead || a.vehicle) continue; const d = Math.hypot(a.pos.x - x, a.pos.y - y, a.pos.z - z); if (d < 7) { a.damage((7 - d) * 22, 'boom', veh && veh.lastHitBy === 'player' ? G.player : null); a.vy = 6; } }
     for (const v of G.vehicles) { if (v === veh || v.dead) continue; const d = Math.hypot(v.pos.x - x, v.pos.z - z); if (d < 7) v.damage((7 - d) * 30); }

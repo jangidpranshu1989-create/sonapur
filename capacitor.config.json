@@ -1,0 +1,11 @@
+{
+  "appId": "in.sonapur.game",
+  "appName": "Sonapur",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#07060c",
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "server": { "androidScheme": "https" }
+}

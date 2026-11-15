@@ -85,6 +85,10 @@ export const Audio = {
     // city ambience: filtered noise bed + distant traffic
     const amb = ctx.createBufferSource(); amb.buffer = noiseBuf; amb.loop = true; const af = ctx.createBiquadFilter(); af.type = 'lowpass'; af.frequency.value = 420;
     this.ambG = ctx.createGain(); this.ambG.gain.value = 0.04; amb.connect(af).connect(this.ambG).connect(sfxBus); amb.start();
+    // rain bed: two filtered noise layers (hiss + drops)
+    const rn1 = ctx.createBufferSource(); rn1.buffer = noiseBuf; rn1.loop = true; const rf1 = ctx.createBiquadFilter(); rf1.type = 'highpass'; rf1.frequency.value = 1400;
+    const rf2 = ctx.createBiquadFilter(); rf2.type = 'lowpass'; rf2.frequency.value = 7000; this.rainG = ctx.createGain(); this.rainG.gain.value = 0;
+    rn1.connect(rf1).connect(rf2).connect(this.rainG).connect(sfxBus); rn1.start();
     Music.init(); Music.onEnd = () => this.nextRadioTrack();
     this.load();
     this.applySettings();
@@ -142,6 +146,9 @@ export const Audio = {
   step(surface) { if (!ctx) return; nburst(ctx.currentTime, 0.05, surface === 'grass' ? 900 : 2200, 2.5, 0.06); },
   splash() { if (!play('splash', 0.7)) nburst(ctx.currentTime, 0.6, 1200, 0.4, 0.5); },
   skid(k) { this.skidK = Math.min(1, k / 18); },
+  shift(d) { if (!ctx) return; const t = ctx.currentTime; nburst(t, 0.06, d > 0 ? 700 : 400, 2, 0.05); if (d > 0) this.engDip = 0.12; },
+  thunder(dist = 0.5) { if (!ctx) return; const t = ctx.currentTime + dist * 2.5; nburst(t, 2.8, 120, 0.7, 0.55 * (1.1 - dist), 'lowpass'); nburst(t + 0.05, 0.5, 600, 0.6, 0.25 * (1.1 - dist), 'lowpass'); },
+  cuffs() { if (!ctx) return; const t = ctx.currentTime; tone(t, 2400, 0.05, 'square', 0.05); tone(t + 0.12, 2200, 0.05, 'square', 0.05); nburst(t, 0.12, 3500, 4, 0.08); },
   update(dt) {
     if (!ctx) return;
     const t = ctx.currentTime, P = G.player, v = P && P.vehicle;
@@ -150,16 +157,28 @@ export const Audio = {
     if (G.mode === 'dialogue') Music.duck(0.45); else if (Music.key) Music.apply();
     // engine
     if (v && !v.dead) {
-      const s = Math.abs(v.speed) / v.spec.max, gears = 5, gs = Math.min(0.999, s) * gears, gear = gs % 1, gi = Math.floor(gs);
+      const s = Math.abs(v.speed) / v.spec.max;
+      if (v.rpm) { // rpm-driven: 4-stroke firing frequency, load-dependent timbre
+        const cyl = v.type === 'super' ? 10 : v.type === 'sports' ? 8 : v.type === 'rickshaw' ? 1 : v.type === 'bus' || v.type === 'army' ? 6 : 4;
+        const red = v.ph?.p.red || 6500, x = v.rpm / red, load = v.throttle || 0;
+        this.engDip = Math.max(0, (this.engDip || 0) - dt);
+        const f = Math.max(14, v.rpm / 60 * cyl / 2 * (cyl > 6 ? 0.5 : 1)) * (1 - (this.engDip > 0 ? 0.08 : 0));
+        for (const o of this.engs) o.frequency.setTargetAtTime(f, t, 0.025);
+        this.engF.frequency.setTargetAtTime(260 + x * 2200 + load * 900, t, 0.05);
+        this.engG.gain.setTargetAtTime(0.04 + x * 0.05 + load * 0.035, t, 0.06); this.rumG.gain.setTargetAtTime(0.05 + s * 0.1 + load * 0.04, t, 0.1);
+      } else {
+      const gears = 5, gs = Math.min(0.999, s) * gears, gear = gs % 1, gi = Math.floor(gs);
       const base = v.type === 'rickshaw' ? 52 : v.type === 'bus' ? 30 : v.type === 'sports' ? 48 : 38;
-      const f = base + gear * (v.type === 'sports' ? 110 : 80) + gi * 6 + (G.input?.throttle > 0 ? 6 : 0);
+      const f = base + gear * (v.type === 'sports' ? 110 : 80) + gi * 6;
       for (const o of this.engs) o.frequency.setTargetAtTime(f, t, 0.04);
       this.engF.frequency.setTargetAtTime(350 + s * 1600 + gear * 400, t, 0.08);
       this.engG.gain.setTargetAtTime(0.05 + s * 0.05, t, 0.1); this.rumG.gain.setTargetAtTime(0.06 + s * 0.1, t, 0.1);
+      }
     } else { this.engG.gain.setTargetAtTime(0, t, 0.2); this.rumG.gain.setTargetAtTime(0, t, 0.2); }
     this.skidG.gain.setTargetAtTime((this.skidK || 0) * 0.16, t, 0.05); this.skidK = (this.skidK || 0) * Math.max(0, 1 - dt * 8);
     // siren
     if (G.sirenNear && G.mode === 'play') { const ph = (G.time * 0.8) % 1; this.sir.frequency.setTargetAtTime(ph < 0.5 ? 650 + ph * 1000 : 1650 - ph * 1000, t, 0.05); this.sirG.gain.setTargetAtTime(0.045, t, 0.2); } else this.sirG.gain.setTargetAtTime(0, t, 0.3);
+    const rk = G.weather ? G.weather.rain : 0; this.rainG?.gain.setTargetAtTime(rk * (v ? 0.09 : 0.14), t, 0.4);
     this.ambG.gain.setTargetAtTime(G.mode === 'play' ? 0.04 + (G.night || 0) * -0.015 : 0.01, t, 0.5);
   },
 };

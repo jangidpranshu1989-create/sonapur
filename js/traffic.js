@@ -3,6 +3,8 @@ import { Vehicle, TRAFFIC_MIX, SPECS } from './vehicle.js';
 import { Actor, spawnPed, updatePed, updateFighter } from './actors.js';
 import { rp, N, FLY, nearestNode, roadPath, HRW, R0, STEP, isLand, groundAt } from './city.js';
 import { clamp, angDiff, pick } from './toon.js';
+import { GraphDriver, regionSpawn, graphRoute } from './region.js';
+import { regionBlock } from './world.js';
 
 const LANE = 3.1;
 const left = (dx, dz) => [dz, -dx];
@@ -111,20 +113,24 @@ export const Traffic = {
       const v = G.vehicles[i];
       const d = Math.hypot(v.pos.x - pp.x, v.pos.z - pp.z);
       if (v.ai && v.ai.update) v.ai.update(dt); else if (v.driver !== 'player') v.drive(dt, { throttle: 0, steer: 0, brake: true });
-      if (v.ai instanceof RoadDriver && v.ai.mode === 'traffic') count++;
+      if ((v.ai instanceof RoadDriver || v.ai instanceof GraphDriver) && v.ai.mode === 'traffic') count++;
       if (!v.persistent && v.driver !== 'player' && d > 290) v.remove();
       else if (v.dead && v.driver !== 'player' && !v.persistent && d > 120) v.remove();
     }
     if (this.carT <= 0 && count < G.q.traffic && pp.x > -945) {
       this.carT = 0.35;
-      const s = laneSpawnNear(pp.x, pp.z, 90, 230);
+      if (pp.x > 940) {
+        const s = regionSpawn(pp.x, pp.z, 90, 260);
+        if (s) { const hw = s.kind === 'exp'; const type = pick(Math.random, hw ? ['sedan', 'sedan', 'sports', 'van', 'bus', 'taxi', 'suv', 'suv', 'super'] : TRAFFIC_MIX); const v = new Vehicle(SPECS[type] ? type : 'van', s.x, s.z, s.heading); v.speed = hw ? 20 : 9; v.driver = 'ai'; v.ai = new GraphDriver(v, s.from, s.link, { t: s.t }); }
+      }
+      const s = pp.x < 1000 ? laneSpawnNear(pp.x, pp.z, 90, 230) : null;
       if (s) { const type = pick(Math.random, TRAFFIC_MIX); const v = new Vehicle(type, s.x, s.z, Math.atan2(s.dx, s.dz)); v.speed = 8; v.driver = 'ai'; v.ai = new RoadDriver(v, s.ni, s.nj, s.dx, s.dz, { cruise: type === 'bus' ? 9 : type === 'rickshaw' ? 9 : undefined }); }
     }
     // parked cars near curb
     if (!this.parkT || this.parkT < 0) {
       this.parkT = 1.2;
       const parked = G.vehicles.filter(v => v.parked).length;
-      if (parked < 6 && pp.x > -945) {
+      if (parked < 6 && pp.x > -945 && pp.x < 1000) {
         const s = laneSpawnNear(pp.x, pp.z, 45, 130);
         if (s) { const [lx, lz] = left(s.dx, s.dz); const x = s.x + lx * 4.6, z = s.z + lz * 4.6; if (!G.vehicles.some(v => Math.hypot(v.pos.x - x, v.pos.z - z) < 7)) { const v = new Vehicle(pick(Math.random, ['sedan', 'sedan', 'taxi', 'sports', 'rickshaw', 'van']), x, z, Math.atan2(s.dx, s.dz)); v.parked = true; } }
       }
@@ -143,7 +149,9 @@ export const Traffic = {
       this.pedT = 0.25;
       const ang = Math.random() * Math.PI * 2, dist = 40 + Math.random() * 70;
       const x = pp.x + Math.cos(ang) * dist, z = pp.z + Math.sin(ang) * dist;
-      if (x > R0 + 5 && x < -R0 - 5 && z > R0 + 5 && z < -R0 - 5) {
+      const rb = x > 1000 ? regionBlock(x, z) : null;
+      if (rb && !rb.road) spawnPed(x, z, rb);
+      else if (x > R0 + 5 && x < -R0 - 5 && z > R0 + 5 && z < -R0 - 5) {
         const bi = Math.floor((x - R0) / STEP), bj = Math.floor((z - R0) / STEP);
         if (bi >= 0 && bj >= 0 && bi < 15 && bj < 15) spawnPed(x, z);
       }
@@ -171,7 +179,7 @@ export const Police = {
   update(dt) {
     const P = G.player; const pp = P.vehicle ? P.vehicle.pos : P.pos;
     const cops = G.actors.filter(a => a.kind === 'cop' && !a.dead);
-    const cars = G.vehicles.filter(v => v.type === 'police' && !v.dead && v.ai && v.ai.police);
+    const cars = G.vehicles.filter(v => (v.type === 'police' || v.type === 'army') && !v.dead && v.ai && v.ai.police);
     // spotted?
     let seen = false;
     for (const c of cops) if (Math.hypot(c.pos.x - pp.x, c.pos.z - pp.z) < 60) seen = true;
@@ -189,10 +197,25 @@ export const Police = {
       this.spawnT = (this.spawnT || 0) - dt;
       if (cars.length < want && this.spawnT <= 0 && pp.x > -945) {
         this.spawnT = 4;
-        const s = laneSpawnNear(pp.x, pp.z, 110, 180);
-        if (s) {
-          const v = new Vehicle('police', s.x, s.z, Math.atan2(s.dx, s.dz)); v.speed = 18; v.driver = 'ai'; v.sirenOn = true;
-          v.ai = new PursuitDriver(v, s); v.ai.police = true;
+        const army = G.wanted >= 5 && Math.random() < 0.55;
+        let x, z, hd;
+        if (pp.x > 940) { const r = regionSpawn(pp.x, pp.z, 110, 210); if (r) { x = r.x; z = r.z; hd = r.heading; } }
+        else { const r = laneSpawnNear(pp.x, pp.z, 110, 180); if (r) { x = r.x; z = r.z; hd = Math.atan2(r.dx, r.dz); } }
+        if (x != null) {
+          const v = new Vehicle(army ? 'army' : 'police', x, z, hd); v.speed = 18; v.driver = 'ai'; v.sirenOn = !army; v.army = army;
+          v.ai = new PursuitDriver(v); v.ai.police = true;
+          if (army && !this.armyTold) { this.armyTold = true; G.ui?.toast('FAUJ bulayi gayi — Cantonment se Army aa rahi hai!', 'warn'); }
+        }
+      }
+      // roadblock at 4+ stars
+      this.rbT = (this.rbT || 6) - dt;
+      if (G.wanted >= 4 && P.vehicle && Math.abs(P.vehicle.speed) > 12 && this.rbT <= 0) {
+        this.rbT = 22;
+        const v0 = P.vehicle, fx = Math.sin(v0.heading), fz = Math.cos(v0.heading), ax = pp.x + fx * 150, az = pp.z + fz * 150;
+        if (isLand(ax, az) && Math.abs(groundAt(ax, az, pp.y) - pp.y) < 1.5) {
+          for (const k of [-1, 1]) { const rx = ax + fz * k * 3.2, rz = az - fx * k * 3.2; const c = new Vehicle(G.wanted >= 5 ? 'army' : 'police', rx, rz, v0.heading + Math.PI / 2 + k * 0.25); c.parked = true; c.sirenOn = G.wanted < 5; c.driver = null; c.ai = { police: true, update: (d) => c.drive(d, { throttle: 0, steer: 0, brake: true }) };
+            spawnCop(rx - fx * 4, rz - fz * 4, c); }
+          G.ui?.toast('Aage NAKABANDI — raasta badlo!', 'warn');
         }
       }
       // ground units from 1 star when player on foot
@@ -205,13 +228,15 @@ export const Police = {
     // arrest progress decays
     if (this.arrest > 0) { this.arrest -= dt * 0.5; if (this.arrest > 2.2 && !P.vehicle && G.wanted >= 1) { this.arrest = 0; G.game?.busted(); } }
     // cops AI
-    for (const c of G.actors) if (c.kind === 'cop') { updateFighter(c, dt); if (G.wanted === 0 && Math.hypot(c.pos.x - pp.x, c.pos.z - pp.z) > 90) c.remove(); }
-    for (const v of G.vehicles) if (v.type === 'police' && v.ai && v.ai.police && G.wanted === 0) { v.ai.police = false; v.sirenOn = false; v.ai = new RoadDriver(v, ...nearestNode(v.pos.x, v.pos.z), 1, 0); }
+    for (const c of G.actors) if (c.kind === 'cop' && !c.cine) { updateFighter(c, dt); if (G.wanted === 0 && Math.hypot(c.pos.x - pp.x, c.pos.z - pp.z) > 90) c.remove(); }
+    for (const v of G.vehicles) if ((v.type === 'police' || v.type === 'army') && v.ai && v.ai.police && G.wanted === 0) { v.ai.police = false; v.sirenOn = false; if (v.pos.x > 960 || v.parked) { v.ai = null; v.parked = true; } else v.ai = new RoadDriver(v, ...nearestNode(v.pos.x, v.pos.z), 1, 0); }
     G.sirenNear = cars.some(c => Math.hypot(c.pos.x - pp.x, c.pos.z - pp.z) < 140);
   },
 };
 export function spawnCop(x, z, car) {
-  const c = new Actor('cop', 'cop', x, z, { weapon: G.wanted >= 2 ? 'pistol' : 'fists', hp: 90, hostile: true, accuracy: 0.35 + G.wanted * 0.06 });
+  const sol = car ? car.type === 'army' : G.wanted >= 5 && Math.random() < 0.5;
+  const c = new Actor('cop', sol ? 'soldier' : 'cop', x, z, { weapon: sol ? 'rifle' : G.wanted >= 4 ? (Math.random() < 0.5 ? 'shotgun' : 'smg') : G.wanted >= 2 ? 'pistol' : 'fists', hp: sol ? 170 : 90, hostile: true, accuracy: (sol ? 0.5 : 0.35) + G.wanted * 0.06 });
+  c.soldier = sol;
   if (car) c.homeCar = car;
   return c;
 }
@@ -225,8 +250,8 @@ export class PursuitDriver {
     this.repath -= dt;
     if (this.repath <= 0) {
       this.repath = 1.5;
-      const a = nearestNode(v.pos.x, v.pos.z), b = nearestNode(pp.x, pp.z);
-      this.wps = roadPath(a, b).map(n => [rp(n[0]), rp(n[1])]);
+      if (v.pos.x > 960 || pp.x > 960) this.wps = graphRoute(v.pos.x, v.pos.z, pp.x, pp.z).slice(1);
+      else { const a = nearestNode(v.pos.x, v.pos.z), b = nearestNode(pp.x, pp.z); this.wps = roadPath(a, b).map(n => [rp(n[0]), rp(n[1])]); }
       if (this.wps.length > 1 && Math.hypot(this.wps[0][0] - v.pos.x, this.wps[0][1] - v.pos.z) < 20) this.wps.shift();
     }
     let tx, tz;

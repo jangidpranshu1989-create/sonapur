@@ -45,6 +45,8 @@ const PROF = {
   police: { yb: [[-1, 0.52], [-0.93, 0.4], [0.9, 0.4], [1, 0.5]], belt: [[-1, 1.02], [-0.94, 1.08], [0.4, 1.08], [0.8, 1.0], [1, 0.84]], wf: [[-1, 0.92], [-0.94, 0.99], [0.85, 1], [1, 0.9]], gh: [-0.95, -0.9, 0.26, 0.44], roofW: 0.84, n: 6 },
   van: { yb: [[-1, 0.42], [-0.95, 0.34], [0.92, 0.34], [1, 0.42]], belt: [[-1, 1.15], [0.7, 1.15], [0.9, 1.05], [1, 0.9]], wf: [[-1, 0.97], [0.85, 1], [1, 0.92]], gh: [-0.99, -0.98, 0.6, 0.8], roofW: 0.94, n: 8 },
 };
+PROF.suv = { ...PROF.police }; PROF.army = { ...PROF.police, belt: [[-1, 1.05], [-0.94, 1.1], [0.5, 1.1], [0.85, 1.05], [1, 0.9]], n: 6 };
+PROF.super = { ...PROF.sports, yb: [[-1, 0.34], [-0.9, 0.2], [0.88, 0.2], [1, 0.26]], belt: [[-1, 0.66], [-0.85, 0.72], [-0.4, 0.74], [0.3, 0.66], [0.8, 0.56], [1, 0.42]] };
 
 function loftLower(L, W, P, S = 26, K = 18) {
   const pos = [], idx = [];
@@ -149,7 +151,7 @@ function carGeos(type, s) {
   plate.push(RB(0.52, 0.12, 0.03, 0, 0.42, L / 2 + 0.05, 0.01), RB(0.52, 0.12, 0.03, 0, ty - 0.14, -L / 2 - 0.0, 0.01));
   chrome.push(new THREE.CylinderGeometry(0.035, 0.035, 0.18, 8).rotateX(Math.PI / 2).translate(-W * 0.3, 0.3, -L / 2 - 0.02));
   // wheel arch liners
-  const wz = L * (type === 'van' ? 0.34 : 0.33), wr = type === 'van' || type === 'police' ? 0.4 : type === 'sports' ? 0.36 : 0.34;
+  const wz = L * (type === 'van' ? 0.34 : 0.33), wr = type === 'van' || type === 'police' || type === 'suv' ? 0.4 : type === 'army' ? 0.46 : type === 'sports' || type === 'super' ? 0.36 : 0.34;
   for (const z of [wz, -wz]) for (const sx of [-1, 1]) trim.push(new THREE.TorusGeometry(wr + 0.06, 0.05, 5, 12, Math.PI).rotateY(Math.PI / 2).translate(sx * W / 2 * 0.985, wr, z));
   // interior hint (dark box under glass so cabin isn't hollow)
   const interior = RB(W * 0.82, 0.3, L * (P.gh[3] - P.gh[0]) * 0.45, 0, pl(P.belt, 0) - 0.05, (P.gh[0] + P.gh[3]) / 4 * L, 0.05);

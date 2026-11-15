@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import { G, QUALITY } from './state.js';
+import { Store } from './store.js';
 import { buildCity, MAT, POI, rayWorld, METRO, WATER_Y, COAST, groundAt, ISLAND, rp } from './city.js';
 import { toon, OUTLINE, canvasTex, clamp, lerp, angDiff, B } from './toon.js';
 import { vehicleCollisions, Vehicle, LIGHT_MAT, TAIL_MAT } from './vehicle.js';
 import { initRender, resizeRender, dayNight, updateRender, renderFrame, addLampGlows, R } from './render.js';
 import { loadHumanAssets } from './human.js';
 import { updateFighter, updateFriend, updateStatic, actorVsVehicles } from './actors.js';
-import { Traffic, Police } from './traffic.js';
+import { Traffic, Police, spawnCop } from './traffic.js';
+import { JAIL_GATE } from './world.js';
 import { FX } from './fx.js';
 import { Audio } from './audio.js';
 import { Input } from './input.js';
@@ -15,6 +17,9 @@ import { UI } from './ui.js';
 import { Missions } from './missions.js';
 import { Life } from './life.js';
 import { Orient } from './orient.js';
+import { Weather } from './weather.js';
+import { Venues } from './venues.js';
+import { Net } from './net.js';
 
 const $ = (id) => document.getElementById(id);
 G.fx = FX; G.audio = Audio; G.police = Police; G.ui = UI; G.missions = Missions; G.life = Life; G.diary = [];
@@ -23,7 +28,10 @@ G.camYaw = 0; G.camPitch = 0.22; G.shake = 0;
 // ------------------------------------------------------------------ quality / renderer
 const qParam = new URLSearchParams(location.search).get('q');
 const isMobile = matchMedia('(pointer:coarse)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
-G.quality = qParam && QUALITY[qParam] ? qParam : (isMobile ? 'low' : 'medium');
+// Native APK (Capacitor): deeper build — higher default preset, denser city, autosave, haptics
+G.native = Store.native;
+if (G.native) { QUALITY.native = { ...QUALITY.high, peds: 30, traffic: 26, fogFar: 1500, shadowMap: 2048, shadowR: 110, clouds: 28, leafCards: 20, prMax: 2 }; }
+G.quality = qParam && QUALITY[qParam] ? qParam : (G.native ? (Store.get('quality') || 'native') : isMobile ? 'low' : 'medium');
 G.q = QUALITY[G.quality];
 function markQuality() { for (const b of document.querySelectorAll('[data-q]')) b.classList.toggle('on', b.dataset.q === G.quality); }
 markQuality();
@@ -34,7 +42,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPrefer
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 G.renderer = renderer;
 const scene = new THREE.Scene(); G.scene = scene;
-const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 2400); G.camera = camera;
+const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 4200); G.camera = camera;
 function resize() {
   Orient.update(); const w = Orient.w, h = Orient.h;
   if (R.composer) resizeRender(w, h, Math.min(devicePixelRatio || 1, G.q.prMax)); else { renderer.setPixelRatio(Math.min(devicePixelRatio || 1, G.q.prMax)); renderer.setSize(w, h, false); }
@@ -52,11 +60,11 @@ const water = R.water; water.position.y = WATER_Y;
 function backdrop() {
   const mat = new THREE.MeshStandardMaterial({ color: '#5d6a62', roughness: 1, flatShading: true });
   for (let k = 0; k < 26; k++) {
-    const a = k / 26 * Math.PI * 2, d = 1500 + (k % 3) * 120; const h = 160 + ((k * 37) % 7) * 40;
-    const g = new THREE.ConeGeometry(220 + (k % 4) * 40, h, 9, 4); const p = g.attributes.position;
+    const a = k / 26 * Math.PI * 2, d = 3300 + (k % 3) * 160; const h = 160 + ((k * 37) % 7) * 40;
+    const g = new THREE.ConeGeometry(380 + (k % 4) * 60, h * 1.5, 9, 4); const p = g.attributes.position;
     for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y < h / 2 - 1) { const n = Math.sin(p.getX(i) * 0.05 + k) * Math.cos(p.getZ(i) * 0.04) * 22; p.setX(i, p.getX(i) + n); p.setZ(i, p.getZ(i) - n * 0.7); } }
     g.computeVertexNormals();
-    const m = new THREE.Mesh(g, mat); m.position.set(Math.cos(a) * d + 200, h / 2 - 20, Math.sin(a) * d); if (m.position.x < -1500 && Math.abs(m.position.z) < 900) continue; scene.add(m);
+    const m = new THREE.Mesh(g, mat); m.position.set(Math.cos(a) * d + 1150, h / 2 - 20, Math.sin(a) * d + 700); if (m.position.x < -1200) continue; scene.add(m);
   }
 }
 
@@ -103,12 +111,23 @@ function updateCamera(dt) {
   else lookIdle += dt;
   const v = P.vehicle;
   const tgt = v ? v.pos : P.pos;
+  if (v && G.settings.cam === 2) { // bonnet / hood camera
+    const fx = Math.sin(v.heading), fz = Math.cos(v.heading), fl = Math.max(-0.35, Math.min(0.35, (v.yawRate || 0) * 0.25));
+    const hx = v.pos.x + fx * v.spec.len * 0.12, hz = v.pos.z + fz * v.spec.len * 0.12, hy = v.pos.y + v.spec.h * 0.92 + 0.12;
+    camPos.set(hx, hy, hz); camera.position.copy(camPos);
+    const yaw = v.heading + (lookIdle < 1.5 ? angDiff(v.heading, G.camYaw) : 0) + fl * 0.3;
+    camLook.set(hx + Math.sin(yaw) * 20, hy - 0.9 - (v.pitch || 0) * 6, hz + Math.cos(yaw) * 20); camera.lookAt(camLook);
+    camera.rotateZ(-(v.roll || 0) * 0.5);
+    if (G.shake > 0) { camera.position.x += (Math.random() - 0.5) * G.shake * 0.12; camera.position.y += (Math.random() - 0.5) * G.shake * 0.12; G.shake = Math.max(0, G.shake - dt * 2.2); }
+    const fov = 70 + Math.min(16, Math.abs(v.speed) * 0.22); if (Math.abs(camera.fov - fov) > 0.2) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
+    return;
+  }
   if (v) {
     if (lookIdle > 1.2 && Math.abs(v.speed) > 2) { const want = v.speed < -1 ? v.heading + Math.PI : v.heading; G.camYaw += angDiff(G.camYaw, want) * Math.min(1, dt * 2.2); G.camPitch += (0.2 - G.camPitch) * Math.min(1, dt * 1.5); }
   } else if (G.player.anim.speed > 1 && lookIdle > 2.5 && !(PlayerCtl.aimT > 0)) {
     G.camYaw += angDiff(G.camYaw, P.heading) * Math.min(1, dt * 0.8);
   }
-  const want = v ? 8.5 + v.spec.len * 0.4 + Math.min(4, Math.abs(v.speed) * 0.1) : (PlayerCtl.aimT > 0 && P.weapon !== 'fists' ? 3.8 : 5.2);
+  const want = v ? (G.settings.cam === 1 ? 5.2 + v.spec.len * 0.3 : 8.5 + v.spec.len * 0.4) + Math.min(4, Math.abs(v.speed) * 0.08) : (PlayerCtl.aimT > 0 && P.weapon !== 'fists' ? 3.8 : 5.2);
   camDist += (want - camDist) * Math.min(1, dt * 4);
   const fx = Math.sin(G.camYaw), fz = Math.cos(G.camYaw);
   const side = (!v && PlayerCtl.aimT > 0 && P.weapon !== 'fists') ? 0.9 : 0;
@@ -138,7 +157,56 @@ const Game = {
     await fn(); if (msg) UI.toast(msg, 'ok');
     await new Promise(r => setTimeout(r, 350)); fade.classList.remove('on'); G.mode = prev === 'dialogue' ? 'play' : prev;
   },
+  async surrender() {
+    const P = G.player; if (G.mode !== 'play' || P.vehicle || P.dead || !(G.wanted > 0)) return;
+    G.surrendering = true; G.mode = 'dialogue'; UI.cine(true); P.setWeapon('fists'); P.vel.set(0, 0);
+    P.anim.speed = 0; P.anim.handsUp = true; Missions.fail('Surrender kar diya');
+    UI.banner('HAATH UPAR', 'Arjun ne surrender kar diya', '', false, 2.4);
+    let cops = G.actors.filter(a => a.kind === 'cop' && !a.dead).sort((a, b) => a.pos.distanceTo(P.pos) - b.pos.distanceTo(P.pos)).slice(0, 2);
+    while (cops.length < 2) { const a = P.heading + (cops.length ? 2.2 : -2.2); cops.push(spawnCop(P.pos.x + Math.sin(a) * 6, P.pos.z + Math.cos(a) * 6)); }
+    for (const c of cops) { c.hostile = false; c.weapon = 'pistol'; c.setWeapon('pistol'); c.cine = true; }
+    const t0 = performance.now(); const yaw0 = G.camYaw;
+    await new Promise(res => { const iv = setInterval(() => {
+      const t = (performance.now() - t0) / 1000;
+      G.camYaw = yaw0 + t * 0.35; G.camPitch = 0.12;
+      if (t > 0.9) P.anim.kneel = true;
+      cops.forEach((c, i) => { const a = P.heading + Math.PI + (i ? 0.55 : -0.55), r = t < 2.6 ? 1.2 + (2.6 - t) * 2 : 1.1; const tx = P.pos.x + Math.sin(a) * r, tz = P.pos.z + Math.cos(a) * r; c.pos.x += (tx - c.pos.x) * 0.08; c.pos.z += (tz - c.pos.z) * 0.08; c.face?.(P.pos.x, P.pos.z, 1, 1); c.anim.aim = t < 3; c.anim.speed = t < 2.6 ? 1.2 : 0; });
+      if (t > 3.1 && !this._cuffed) { this._cuffed = true; Audio.cuffs?.(); G.shake = 0.15; }
+      if (t > 4.4) { clearInterval(iv); res(); }
+    }, 30); });
+    this._cuffed = false;
+    for (const c of cops) { c.cine = false; }
+    await this.jail(true);
+  },
+  async jail(surrendered) {
+    const P = G.player; G.mode = 'dead'; if (P.vehicle) PlayerCtl.exit();
+    const stars = Math.max(1, G.wanted || 1);
+    const hours = surrendered ? 4 * stars : 12 * stars;
+    const fee = Math.min(G.money, (surrendered ? 400 : 1500) * stars);
+    fade.classList.add('on'); await new Promise(r => setTimeout(r, 700));
+    $('death-t').textContent = surrendered ? 'CENTRAL JAIL' : 'PAKDA GAYA';
+    $('death-s').textContent = `Saza: ${hours} ghante · Jurmana ₹${fee.toLocaleString('en-IN')} · ${surrendered ? 'aadhi goliyan zabt' : 'saare hathiyaar zabt'}`;
+    $('death').classList.remove('hidden'); document.body.classList.add('busted'); fade.classList.remove('on');
+    Audio.ui('fail');
+    await new Promise(r => setTimeout(r, 3600));
+    fade.classList.add('on'); await new Promise(r => setTimeout(r, 600));
+    $('death').classList.add('hidden'); document.body.classList.remove('busted');
+    G.money -= fee; G.stats.spent += fee; G.stats.busted++;
+    for (const k of Object.keys(G.ammo)) G.ammo[k] = surrendered ? Math.floor(G.ammo[k] / 2) : 0;
+    if (!surrendered) for (const k of Object.keys(G.weapons)) if (k !== 'fists') G.weapons[k] = false;
+    G.clock += hours * 60; while (G.clock >= 1440) { G.clock -= 1440; G.day++; }
+    G.jailed = (G.jailed || 0) + hours;
+    P.dead = false; P.anim.dead = false; P.anim.kneel = false; P.anim.handsUp = false; P.hp = P.maxHp; P.armor = 0;
+    P.pos.set(JAIL_GATE.x, 0.15, JAIL_GATE.z); P.vel.set(0, 0); P.vy = 0; P.heading = -Math.PI / 2; G.camYaw = -Math.PI / 2;
+    P.removed = false; if (!G.actors.includes(P)) G.actors.push(P); P.mesh.visible = true; P.setWeapon('fists');
+    Police.clear(); G.surrendering = false; UI.cine(false);
+    for (const a of [...G.actors]) if (a.kind === 'cop') a.remove();
+    G.hunger = Math.max(G.hunger, 40);
+    G.mode = 'play'; fade.classList.remove('on');
+    UI.toast(`Central Jail se riha — Din ${G.day}. ${surrendered ? 'Surrender se saza kam hui.' : ''}`, 'ok');
+  },
   async respawn(kind) {
+    if (kind === 'busted') { const P = G.player; G.mode = 'dead'; G.slowT = 1.2; P.anim.handsUp = true; P.anim.kneel = true; Missions.fail('Pakde gaye'); Audio.cuffs?.(); UI.banner('PAKDA GAYA', 'Police ne daboch liya', '', true, 2.2); await new Promise(r => setTimeout(r, 2200)); return this.jail(false); }
     const P = G.player; G.mode = 'dead'; G.slowT = 1.2;
     if (P.vehicle) PlayerCtl.exit();
     Missions.fail(kind === 'busted' ? 'Pakde gaye' : 'Arjun khallas ho gaya');
@@ -163,7 +231,7 @@ const Game = {
   },
   wasted() { if (G.mode === 'dead') return; this.respawn('wasted'); },
   busted() { if (G.mode === 'dead' || G.player.dead) return; this.respawn('busted'); },
-  setQuality(q) { G.quality = q; G.q = QUALITY[q]; resize(); setupShadows(); markQuality(); },
+  setQuality(q) { G.quality = q; G.q = QUALITY[q]; resize(); setupShadows(); markQuality(); if (G.native) Store.set('quality', q); },
   async teleport(x, z) {
     const P = G.player, fade = $('fade'); fade.classList.add('on'); await new Promise(r => setTimeout(r, 650));
     if (P.vehicle) PlayerCtl.exit();
@@ -203,12 +271,12 @@ async function build() {
   const res = buildCity(scene, progress);
   UI.setMapImage(res.mapCanvas);
   progress(0.9, 'Logon ko jaga rahe hain…'); await new Promise(r => setTimeout(r, 30));
-  backdrop(); train = makeTrain(); FX.init(scene); if (res.glows) addLampGlows(res.glows);
+  backdrop(); train = makeTrain(); FX.init(scene); Weather.init(); Venues.init(); G.life = Life; if (res.glows) addLampGlows(res.glows);
   progress(0.9, 'Kirdaar taiyaar ho rahe hain…');
   await loadHumanAssets((p) => progress(0.9 + p * 0.08));
   createPlayer(POI.station.x - 6, POI.station.z - 0.5);
   G.player.heading = G.camYaw = Math.atan2(20, -12);
-  UI.init(); Input.init();
+  UI.init(); Input.init(); G.weatherSys = Weather; Net.init();
   // pre-warm traffic around the player
   for (let i = 0; i < 40; i++) { Traffic.carT = 0; Traffic.pedT = 0; Traffic.parkT = 0; Traffic.update(0.02); }
   progress(1, 'Chalo!');
@@ -216,9 +284,23 @@ async function build() {
   await new Promise(r => setTimeout(r, 200));
   $('loading').classList.add('hidden'); $('hud').classList.remove('hidden'); $('controls').classList.remove('hidden');
   built = true; G.mode = 'play';
-  Missions.start(Missions.story[0]);
+  if (G.native) {
+    G.haptic = (ms) => { try { navigator.vibrate?.(ms); } catch (e) { } };
+    const sv = Store.get('autosave'); if (sv && UI.loadCode(sv)) { startMode = startMode === 'story' && G.missions?.storyIdx > 0 ? 'free' : startMode; UI.toast('Autosave load ho gaya', 'ok'); }
+    setInterval(() => { if (G.mode === 'play' && !G.missions?.active) Store.set('autosave', UI.saveCode()); }, 45000);
+    document.addEventListener('visibilitychange', () => { if (document.hidden && !G.missions?.active) Store.set('autosave', UI.saveCode()); });
+  }
+  if (startMode === 'story') Missions.start(Missions.story[0]);
+  else {
+    G.money = Math.max(G.money, 50000); G.ui?.banner('FREE ROAM', 'Sonapur Pradesh aapka hai', 'Koi mission zaroori nahi — naukri, dukaan, gym, property, business, gang ya rally. Mission jab chaho map ke ! se shuru karo.', false, 5);
+    if (startMode === 'online') setTimeout(() => Net.open(), 600);
+  }
 }
-$('btn-start').addEventListener('click', () => { Audio.start(); if (!built) build(); });
+let startMode = 'story';
+$('btn-start').addEventListener('click', () => { Audio.start(); startMode = 'story'; if (!built) build(); });
+$('btn-free')?.addEventListener('click', () => { Audio.start(); startMode = 'free'; if (!built) build(); });
+$('btn-online')?.addEventListener('click', () => { Audio.start(); startMode = 'online'; if (!built) build(); });
+if (new URLSearchParams(location.search).get('room')) startMode = 'online';
 $('btn-howto').addEventListener('click', () => $('howto').classList.toggle('hidden'));
 
 // ------------------------------------------------------------------ main loop
@@ -232,6 +314,7 @@ function step(dt) {
   if (Input.take('phone')) { if (UI.overlay === 'phone') UI.closeOverlay('phone'); else UI.openPhone(); }
   if (Input.take('reset')) Game.unstick();
   if (Input.take('radio') && G.player?.vehicle) Audio.setStation(Audio.station + 1);
+  Net.update(dt);
   if (G.paused || !live) { Input.endFrame(); return; }
   if (G.slowT > 0) { G.slowT -= dt; dt *= 0.3; }
   { const gu = R.grade?.uniforms, P0 = G.player, k = Math.min(1, G.realDt * 3);
@@ -263,6 +346,7 @@ function step(dt) {
   FX.update(dt); Missions.update(dt); Life.update(dt); UI.update(dt); Audio.update(dt);
   updateCamera(dt);
   dayNightTick();
+  Weather.update(dt, camera); Venues.update(dt);
   updateRender(dt, camera);
   if (P.vehicle) { const v = P.vehicle; headlight.position.set(v.pos.x + Math.sin(v.heading) * 2, v.pos.y + 1.2, v.pos.z + Math.cos(v.heading) * 2); headlight.target.position.set(v.pos.x + Math.sin(v.heading) * 25, v.pos.y, v.pos.z + Math.cos(v.heading) * 25); }
   Input.endFrame();
@@ -294,4 +378,4 @@ window.render_game_to_text = () => {
     bonds: G.bonds,
   });
 };
-window.__G = G;
+window.__G = G; window.__dbg = { PlayerCtl, Vehicle, Input };

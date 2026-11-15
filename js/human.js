@@ -21,6 +21,7 @@ export const LOOKS = {
   vikram: { g: 'm', skin: '#b98560', hair: 'Hair_Buzzed', hc: '#120d0b', beard: true, top: 'police', tc: '#b39a68', pants: '#a08a5c', shoes: '#1c1410' },
   goon: { g: 'm', skin: '#9c6a46', hair: 'Hair_Buzzed', hc: '#0c0a0a', beard: true, top: 'jacket', tc: '#1c1c20', inner: '#6a1a2a', pants: '#1a1c22', shoes: '#141414', long: true },
   cop: { g: 'm', skin: '#b98560', hair: 'Hair_Buzzed', hc: '#120d0b', beard: false, top: 'police', tc: '#b39a68', pants: '#a08a5c', shoes: '#1c1410' },
+  soldier: { g: 'm', skin: '#9c6b48', hair: 'Hair_Buzzed', hc: '#120d0b', beard: false, top: 'police', tc: '#4b5320', pants: '#3f4724', shoes: '#15120e' },
 };
 export function randomLook(seed) {
   const r = rng(seed);
@@ -173,6 +174,17 @@ function smgMesh() {
   const stock = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.05, 0.18), gripMat); stock.position.set(0, 0.02, -0.17);
   g.add(body, bar, mag, grip, stock); return g;
 }
+function longGun(len, wood) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.07, 0.3), gunMat); body.position.set(0, 0.03, 0.06);
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, len, 8).rotateX(Math.PI / 2), gunMat); bar.position.set(0, 0.045, 0.2 + len / 2);
+  const fore = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.05, 0.22), wood ? gripMat : gunMat); fore.position.set(0, 0.015, 0.3);
+  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.1, 0.045), gripMat); grip.position.set(0, -0.05, -0.02); grip.rotation.x = -0.25;
+  const stock = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.08, 0.26), gripMat); stock.position.set(0, 0.0, -0.22);
+  g.add(body, bar, fore, grip, stock);
+  if (!wood) { const mag = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.16, 0.05), gunMat); mag.position.set(0, -0.07, 0.12); mag.rotation.x = 0.35; const sc = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.14, 8).rotateX(Math.PI / 2), gunMat); sc.position.set(0, 0.095, 0.06); g.add(mag, sc); }
+  return g;
+}
 const skirtGeo = new THREE.CylinderGeometry(0.17, 0.3, 0.92, 18, 4, true);
 { const p = skirtGeo.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getX(i), p.getZ(i)); const w = 1 + Math.sin(a * 9) * 0.03 * (0.5 - p.getY(i)); p.setX(i, p.getX(i) * w); p.setZ(i, p.getZ(i) * w * 0.85); } skirtGeo.computeVertexNormals(); }
 const borderGeo = new THREE.CylinderGeometry(0.302, 0.302, 0.05, 18, 1, true).scale(1, 1, 0.85);
@@ -220,7 +232,7 @@ export function makeHuman(look, lite = false) {
   }
   // guns (world-aligned each frame)
   const gun = new THREE.Group(); gun.visible = false; root.add(gun);
-  const gp = pistolMesh(), gs = smgMesh(); gs.visible = false; gun.add(gp, gs);
+  const gp = pistolMesh(), gs = smgMesh(), gsh = longGun(0.42, true), gr = longGun(0.5, false); gs.visible = gsh.visible = gr.visible = false; gun.add(gp, gs, gsh, gr);
   // animation
   const mixer = new THREE.AnimationMixer(model);
   const acts = {};
@@ -230,7 +242,7 @@ export function makeHuman(look, lite = false) {
     const a = mixer.clipAction(clip); a.enabled = true; a.setEffectiveWeight(0); a.play(); acts[k] = a; return a;
   };
   const h = {
-    root, model, bones, mixer, act, gun, gunPistol: gp, gunSmg: gs, outlines: [], look: L, lite, meshes, body,
+    root, model, bones, mixer, act, gun, gunPistol: gp, gunSmg: gs, gunShot: gsh, gunRifle: gr, outlines: [], look: L, lite, meshes, body,
     w: {}, oneShot: null, oneT: 0, acc: 0, frame: (Math.random() * 3) | 0, deadT: 0, prevDead: false,
   };
   return h;
@@ -251,6 +263,7 @@ function attachRigid(model, bone, obj, worldPos, keepRot) {
   bone.add(obj);
 }
 
+const HANDS_UP = [0, -0.9, 0, 0, 0, 2.4];
 // ------------------------------------------------------------------ animation driver
 // anim {speed, aim, twoHand, aimPitch, punch, dead, fallDir, wave, cower, sit, air, swim, drive}
 const LOCO = [['Idle_Loop', 0], ['Walk_Loop', 1.35], ['Jog_Fwd_Loop', 3.6], ['Sprint_Loop', 6.2]];
@@ -281,6 +294,8 @@ export function animHuman(h, dt, s) {
     h.prevDead = false;
     if (s.swim) target[sp > 0.5 ? 'Swim_Fwd_LoopF' : 'Swim_Idle_LoopF'] = 1;
     else if (s.sit || s.drive) target[s.drive ? 'Driving_LoopF' : 'Sitting_Idle_LoopF'] = 1;
+    else if (s.kneel) target.Fixing_KneelingF = 1;
+    else if (s.dance) target.Dance_LoopF = 1;
     else if (s.cower) target.Crouch_Idle_LoopF = 1;
     else if (s.air) target.Jump_LoopF = 1;
     else {
@@ -320,6 +335,13 @@ export function animHuman(h, dt, s) {
     h.act(name, part).setEffectiveWeight(W[key]);
   }
   h.mixer.update(step);
+  // hands behind head (surrender / arrest)
+  if (s.handsUp && !s.dead && h.bones.upperarm_l) {
+    const HU = HANDS_UP;
+    const B = h.bones;
+    B.upperarm_l.rotation.set(HU[0], HU[1], HU[2]); B.upperarm_r.rotation.set(HU[0], -HU[1], -HU[2]);
+    B.lowerarm_l.rotation.set(HU[3], HU[4], HU[5]); B.lowerarm_r.rotation.set(HU[3], -HU[4], -HU[5]);
+  }
   // aim pitch on spine
   if (s.aim && !s.dead && h.bones.spine_03) {
     const p = THREE.MathUtils.clamp(-(s.aimPitch || 0), -0.9, 0.9);

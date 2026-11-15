@@ -37,6 +37,7 @@ const CHAT = {
 const pickLine = (who) => { const b = G.bonds[who]; const set = CHAT[who][b >= 75 ? 'hi' : b >= 40 ? 'mid' : 'lo']; return set[Math.floor(Math.random() * set.length)]; };
 
 export const Life = {
+  init() { G.life = this; },
   npcs: {}, talked: {}, lastDay: 1, called: {},
   update(dt) {
     const P = G.player; if (!P) return;
@@ -94,6 +95,7 @@ export const Life = {
         if (near(POI.gunshop.x, POI.gunshop.z, 3.5)) opts.push(['Shastra Bhandar kholo', () => this.gunshop()]);
         if (near(POI.home.x, POI.home.z, 3.2) && !G.missions.active) opts.push(['Ghar mein aaram karo (sona)', () => this.sleep()]);
       }
+      if (G.venues && !G.missions.active) for (const op of G.venues.options(pp, near)) opts.push(op);
       if (opts.length) best = opts[0];
     }
     this.current = best;
@@ -158,6 +160,10 @@ export const Life = {
       { name: 'Pistol Goli ×24', desc: 'Pistol ke liye', price: 300, can: () => G.weapons.pistol, buy: () => { G.ammo.pistol += 24; } },
       { name: 'SMG Toofan', desc: G.flags.smgShop ? 'Tez fire · 32 clip' : 'Mission 4 ke baad milegi', price: 15000, can: () => G.flags.smgShop, owned: () => G.weapons.smg, buy: () => { G.weapons.smg = true; G.ammo.smg += 64; } },
       { name: 'SMG Goli ×64', desc: 'SMG ke liye', price: 600, can: () => G.weapons.smg, buy: () => { G.ammo.smg += 64; } },
+      { name: 'Dunali Shotgun', desc: '6 cartridge · paas se tabaahi', price: 9000, owned: () => G.weapons.shotgun, buy: () => { G.weapons.shotgun = true; G.ammo.shotgun += 18; } },
+      { name: 'Shotgun Cartridge ×18', desc: 'Shotgun ke liye', price: 450, can: () => G.weapons.shotgun, buy: () => { G.ammo.shotgun += 18; } },
+      { name: 'Rifle INSAS', desc: G.respect >= 20 || G.flags.smgShop ? 'Lambi range · 30 clip' : 'Respect 20 chahiye', price: 32000, can: () => G.respect >= 20 || G.flags.smgShop, owned: () => G.weapons.rifle, buy: () => { G.weapons.rifle = true; G.ammo.rifle += 60; } },
+      { name: 'Rifle Goli ×60', desc: 'Rifle ke liye', price: 900, can: () => G.weapons.rifle, buy: () => { G.ammo.rifle += 60; } },
       { name: 'Bulletproof Jacket', desc: 'Armor 100 — goliyon se bachav', price: 2000, can: () => G.player.armor < 100, buy: () => { G.player.armor = 100; } },
     ];
     G.ui.openShop('Shastra Bhandar', items);

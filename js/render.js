@@ -166,7 +166,7 @@ export function dayNight(center) {
   const day = el > -0.05;
   const kd = day ? sunDir : R.moonDir;
   tmpC.set(A[1]).lerp(tmpC2.set(B[1]), t);
-  R.sun.color.copy(tmpC); R.sun.intensity = lerp(A[2], B[2], t) * (G.q.sunMul || 1);
+  R.sun.color.copy(tmpC); R.sun.intensity = lerp(A[2], B[2], t) * (G.q.sunMul || 1) * (G.sunWx ?? 1);
   R.renderer.toneMappingExposure = lerp(A[3], B[3], t) * (G.exposureMul || 1);
   R.scene.fog.color.set(A[4]).lerp(tmpC2.set(B[4]), t);
   R.scene.fog.density = lerp(A[5], B[5], t) * (G.fogMul || 1);

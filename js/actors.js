@@ -8,6 +8,8 @@ export const WEAPONS = {
   fists: { name: 'Mukka', dmg: 16, rate: 0.45, range: 1.9, melee: true },
   pistol: { name: 'Desi Pistol', dmg: 34, rate: 0.32, range: 55, clip: 12, spread: 0.02 },
   smg: { name: 'SMG Toofan', dmg: 21, rate: 0.085, range: 50, clip: 32, spread: 0.05 },
+  shotgun: { name: 'Dunali Shotgun', dmg: 70, rate: 0.85, range: 22, clip: 6, spread: 0.12, pellets: 6 },
+  rifle: { name: 'Rifle INSAS', dmg: 38, rate: 0.12, range: 90, clip: 30, spread: 0.015 },
 };
 
 let aid = 1;
@@ -31,13 +33,13 @@ export class Actor {
   }
   setWeapon(w) {
     this.weapon = w; const g = this.h.gun; g.visible = w !== 'fists';
-    this.h.gunPistol.visible = w === 'pistol'; this.h.gunSmg.visible = w === 'smg';
+    this.h.gunPistol.visible = w === 'pistol'; this.h.gunSmg.visible = w === 'smg'; if (this.h.gunShot) { this.h.gunShot.visible = w === 'shotgun'; this.h.gunRifle.visible = w === 'rifle'; }
     this.clip = WEAPONS[w].clip || 0;
   }
   center() { return { x: this.pos.x, y: this.pos.y + 1.15, z: this.pos.z }; }
   // move toward world direction (wx,wz) normalized at speed m/s
   move(dt, wx, wz, speed, face = true) {
-    const acc = this.air ? 3 : 14;
+    const acc = this.air ? 3 : (this.accel || 14);
     const tx = wx * speed, tz = wz * speed;
     this.vel.x += (tx - this.vel.x) * Math.min(1, acc * dt);
     this.vel.y += (tz - this.vel.y) * Math.min(1, acc * dt);
@@ -45,7 +47,7 @@ export class Actor {
     this.pos.x += this.vel.x * dt * sw; this.pos.z += this.vel.y * dt * sw;
     this.physics(dt);
     const sp = Math.hypot(this.vel.x, this.vel.y);
-    if (face && sp > 0.3) this.heading += angDiff(this.heading, Math.atan2(this.vel.x, this.vel.y)) * Math.min(1, dt * 12);
+    if (face && sp > 0.3) this.heading += angDiff(this.heading, Math.atan2(this.vel.x, this.vel.y)) * Math.min(1, dt * (this.turnRate || 12));
     this.anim.speed = sp * sw;
   }
   physics(dt) {
@@ -69,13 +71,14 @@ export class Actor {
   damage(d, src, from) {
     if (this.dead) return;
     if (this.armor > 0 && src !== 'fall') { const a = Math.min(this.armor, d * 0.7); this.armor -= a; d -= a; }
-    this.hp -= d; this.hurtT = 0.25;
+    this.hp -= d; this.hurtT = 0.25; if (this.kind === 'player' && d > 4) G.haptic?.(Math.min(60, 10 + d));
     if (from) this.lastAttacker = from;
     if (this.hp <= 0) this.die(src, from);
     else if (this.onHurt) this.onHurt(src, from);
   }
   die(src, from) {
     this.dead = true; this.hp = 0; this.deadT = 0; this.anim.dead = true; this.anim.fallDir = Math.random() < 0.5 ? 1 : -1;
+    if (this.onDie) { try { this.onDie(src, from); } catch (e) { console.error(e); } }
     this.setWeapon('fists');
     if (this.onDeath) this.onDeath(src, from);
     if (from === G.player && this.kind !== 'player') {
@@ -114,6 +117,7 @@ export function hasLOS(a, b) {
 }
 // AI fires at target actor
 export function aiShoot(a, target, dt) {
+  if (G.surrendering && a.kind === 'cop') return false;
   const W = WEAPONS[a.weapon]; a.cool -= dt;
   if (a.cool > 0) return false;
   a.cool = W.rate * (a.kind === 'boss' ? 1 : 1.9) + Math.random() * 0.25;
@@ -157,22 +161,22 @@ export function actorVsVehicles(a, dt) {
 }
 
 // ---------------------------------------------------------------- peds
-export function sidewalkPoint(bi, bj, t) {
-  const x0 = rp(bi) + HRW + 2.2, x1 = rp(bi + 1) - HRW - 2.2, z0 = rp(bj) + HRW + 2.2, z1 = rp(bj + 1) - HRW - 2.2;
+export function sidewalkPoint(bi, bj, t, R) {
+  const x0 = R ? R.x0 + 2.2 : rp(bi) + HRW + 2.2, x1 = R ? R.x1 - 2.2 : rp(bi + 1) - HRW - 2.2, z0 = R ? R.z0 + 2.2 : rp(bj) + HRW + 2.2, z1 = R ? R.z1 - 2.2 : rp(bj + 1) - HRW - 2.2;
   const W = x1 - x0, per = W * 4; t = ((t % per) + per) % per;
   if (t < W) return [x0 + t, z0]; if (t < 2 * W) return [x1, z0 + (t - W)]; if (t < 3 * W) return [x1 - (t - 2 * W), z1]; return [x0, z1 - (t - 3 * W)];
 }
-export function nearestSidewalkT(bi, bj, x, z) {
-  const x0 = rp(bi) + HRW + 2.2, x1 = rp(bi + 1) - HRW - 2.2, z0 = rp(bj) + HRW + 2.2, z1 = rp(bj + 1) - HRW - 2.2, W = x1 - x0;
+export function nearestSidewalkT(bi, bj, x, z, R) {
+  const x0 = R ? R.x0 + 2.2 : rp(bi) + HRW + 2.2, x1 = R ? R.x1 - 2.2 : rp(bi + 1) - HRW - 2.2, z0 = R ? R.z0 + 2.2 : rp(bj) + HRW + 2.2, z1 = R ? R.z1 - 2.2 : rp(bj + 1) - HRW - 2.2, W = x1 - x0;
   const c = [[Math.abs(z - z0), clamp(x - x0, 0, W)], [Math.abs(x - x1), W + clamp(z - z0, 0, W)], [Math.abs(z - z1), 2 * W + clamp(x1 - x, 0, W)], [Math.abs(x - x0), 3 * W + clamp(z1 - z, 0, W)]];
   c.sort((a, b) => a[0] - b[0]); return c[0][1];
 }
 let pedSeed = 1000;
-export function spawnPed(x, z) {
+export function spawnPed(x, z, R) {
   const bi = clamp(Math.floor((x - R0) / STEP), 0, 14), bj = clamp(Math.floor((z - R0) / STEP), 0, 14);
-  const t = nearestSidewalkT(bi, bj, x, z); const [px, pz] = sidewalkPoint(bi, bj, t);
+  const t = nearestSidewalkT(bi, bj, x, z, R); const [px, pz] = sidewalkPoint(bi, bj, t, R);
   const a = new Actor('ped', randomLook(pedSeed++), px, pz);
-  a.bi = bi; a.bj = bj; a.st = t; a.dir = Math.random() < 0.5 ? 1 : -1; a.walkSp = 1.2 + Math.random() * 0.6;
+  a.bi = bi; a.bj = bj; a.rect = R || null; a.st = t; a.dir = Math.random() < 0.5 ? 1 : -1; a.walkSp = 1.2 + Math.random() * 0.6;
   a.hp = 60; a.maxHp = 60;
   a.onHurt = (src, from) => { if (from) { a.state = 'flee'; a.stateT = 8; a.threat = from.pos ? { x: from.pos.x, z: from.pos.z } : null; } };
   if (Math.random() < 0.12) { a.state = 'idle'; a.stateT = 5 + Math.random() * 10; }
@@ -183,7 +187,7 @@ export function updatePed(a, dt) {
   a.stateT -= dt;
   if (a.state === 'walk') {
     a.st += a.dir * a.walkSp * dt;
-    const [tx, tz] = sidewalkPoint(a.bi, a.bj, a.st + a.dir * 1.5);
+    const [tx, tz] = sidewalkPoint(a.bi, a.bj, a.st + a.dir * 1.5, a.rect);
     const dx = tx - a.pos.x, dz = tz - a.pos.z, d = Math.hypot(dx, dz) || 1;
     a.move(dt, dx / d, dz / d, d > 3 ? a.walkSp * 2 : a.walkSp);
     if (Math.random() < dt * 0.01) { a.state = 'idle'; a.stateT = 4 + Math.random() * 6; }
@@ -243,10 +247,10 @@ export function updateFighter(a, dt) {
     if (d < ideal - 4) { mx -= dx / d; mz -= dz / d; }
     const ml = Math.hypot(mx, mz) || 1;
     a.move(dt, mx / ml, mz / ml, 2.6, false); a.face(tp.x, tp.z, dt);
-    a.anim.aim = true; a.anim.twoHand = a.weapon === 'smg';
+    a.anim.aim = true; a.anim.twoHand = a.weapon !== 'pistol';
     if (a.kind === 'cop' && G.wanted < 2) { a.anim.aim = false; return; }
     if (!(G.mode === 'play')) return;
-    if (aiShoot(a, tgt, dt) && a.weapon === 'smg') a.cool *= 0.5;
+    if (aiShoot(a, tgt, dt) && (a.weapon === 'smg' || a.weapon === 'rifle')) a.cool *= 0.5;
   }
 }
 
@@ -254,6 +258,8 @@ export function updateFighter(a, dt) {
 export function updateFriend(a, dt) {
   const P = G.player;
   if (a.dead) { a.physics(dt); return; }
+  if (a.guardTarget && !a.guardTarget.dead && !P.vehicle && !a.vehicle) { a.target = a.guardTarget; updateFighter(a, dt); return; }
+  a.target = null;
   if (P.vehicle) {
     a.mesh.visible = false; a.vehicle = P.vehicle; a.pos.copy(P.vehicle.pos); a.pos.y += 0.2; return;
   }
