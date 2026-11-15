@@ -1,0 +1,30 @@
+// Global game state shared between systems
+export const G = {
+  scene: null, camera: null, renderer: null,
+  mode: 'title', // title | play | dialogue | dead
+  quality: 'medium',
+  q: null, // quality preset
+  time: 0, paused: false, cine: false,
+  clock: 8 * 60, day: 1, timeScale: 1, // minutes of day; 1 real sec = 1 game min
+  money: 5000,
+  wanted: 0, heat: 0, lastSeen: 0,
+  player: null,
+  vehicles: [], actors: [],
+  pickups: [],
+  waypoint: null,
+  hunger: 100, stamina: 100,
+  skills: { driving: 10, shooting: 10, stamina: 10, strength: 15 },
+  respect: 0,
+  bonds: { maa: 60, riya: 70, kabir: 55, meera: 0 },
+  stats: { kills: 0, copKills: 0, distDriven: 0, distWalked: 0, carsStolen: 0, shots: 0, hits: 0, missions: 0, busted: 0, wasted: 0, spent: 0, earned: 0 },
+  weapons: { fists: true, pistol: false, smg: false },
+  ammo: { pistol: 0, smg: 0 },
+  armor: 0,
+  settings: { music: true, sfx: true, fps: true, sens: 1 },
+  flags: {},
+};
+export const QUALITY = {
+  low: { pr: 1, shadows: false, peds: 9, traffic: 8, fogFar: 520, outlineDist: 35, clouds: 10, prMax: 1 },
+  medium: { pr: 1.5, shadows: false, peds: 15, traffic: 13, fogFar: 760, outlineDist: 60, clouds: 18, prMax: 1.5 },
+  high: { pr: 2, shadows: true, peds: 22, traffic: 18, fogFar: 980, outlineDist: 110, clouds: 26, prMax: 2 },
+};

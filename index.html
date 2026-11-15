@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<link rel="icon" href="data:,">
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+<meta name="theme-color" content="#140c26" />
+<title>SONAPUR — Kingpin Ki Kahani</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Teko:wght@500;600;700&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="./style.css" />
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- TITLE -->
+<section id="title" class="screen">
+  <img class="title-art" src="./assets/keyart.jpg" alt="" crossorigin="anonymous" />
+  <div class="title-shade"></div>
+  <div class="title-inner">
+    <div class="logo">
+      <span class="logo-hi">सोनापुर</span>
+      <h1>SONAPUR</h1>
+      <span class="logo-sub">Kingpin Ki Kahani</span>
+    </div>
+    <p class="tagline">Ek sheher. Ek parivaar. Ek badla.</p>
+    <div class="title-actions">
+      <button id="btn-start" class="btn-primary">Khel Shuru Karo</button>
+      <div class="quality" role="group" aria-label="Graphics quality">
+        <span>Graphics</span>
+        <button data-q="low">Low</button>
+        <button data-q="medium">Medium</button>
+        <button data-q="high">High</button>
+      </div>
+      <button id="btn-howto" class="btn-ghost">Controls dekho</button>
+    </div>
+    <div id="howto" class="howto hidden">
+      <div><b>Mobile</b> Left side joystick se chalo / gaadi chalao, right side drag karke camera ghumao. Buttons: Fire, Jump, Sprint, Gaadi (enter/exit), Weapon, Phone.</div>
+      <div><b>Keyboard</b> WASD chalna · Mouse drag camera · Shift sprint · Space jump/handbrake · F gaadi · J ya Click fire · Q weapon · E interact · M map · P phone · H horn</div>
+    </div>
+  </div>
+</section>
+
+<!-- LOADING -->
+<section id="loading" class="screen hidden">
+  <img class="title-art dim" src="./assets/keyart.jpg" alt="" />
+  <div class="load-inner">
+    <div class="load-title">Sonapur taiyaar ho raha hai</div>
+    <div class="load-bar"><i id="load-fill"></i></div>
+    <div id="load-msg" class="load-msg">Sadkein bichha rahe hain…</div>
+  </div>
+</section>
+
+<!-- HUD -->
+<section id="hud" class="hidden">
+  <div class="hud-tl">
+    <div class="minimap-wrap" id="minimap-wrap" title="Map kholo">
+      <canvas id="minimap" width="300" height="300"></canvas>
+      <div class="compass">N</div>
+    </div>
+    <div class="bars">
+      <div class="bar hp"><i id="bar-hp"></i></div>
+      <div class="bar ar"><i id="bar-ar"></i></div>
+      <div class="bar-row">
+        <div class="bar mini st"><i id="bar-st"></i></div>
+        <div class="bar mini hu"><i id="bar-hu"></i></div>
+      </div>
+    </div>
+    <div id="fps" class="fps"></div>
+  </div>
+  <div class="hud-tr">
+    <div id="clock" class="clock">08:00</div>
+    <div id="money" class="money">₹5,000</div>
+    <div id="wanted" class="wanted"></div>
+    <div id="weapon" class="weapon"><span id="weapon-name">Mukka</span><span id="weapon-ammo"></span></div>
+  </div>
+  <div id="objective" class="objective hidden"></div>
+  <div id="timer" class="timer hidden"></div>
+  <div id="bossbar" class="bossbar hidden"><span id="boss-name">DAGGUN</span><div class="bar boss"><i id="boss-fill"></i></div></div>
+  <div id="toasts" class="toasts"></div>
+  <div id="banner" class="banner hidden"><div class="banner-k" id="banner-k"></div><div class="banner-t" id="banner-t"></div><div class="banner-s" id="banner-s"></div></div>
+  <div id="reticle" class="reticle hidden"></div>
+  <div id="area" class="area hidden"></div>
+  <button id="btn-pause" class="icon-btn pause" aria-label="Pause">II</button>
+</section>
+
+<!-- TOUCH CONTROLS -->
+<section id="controls" class="hidden">
+  <div id="joy-zone" class="joy-zone"><div id="joy" class="joy idle"><div id="joy-knob" class="joy-knob"></div></div></div>
+  <div id="look-zone" class="look-zone"></div>
+  <div class="btns">
+    <button class="cbtn big fire" data-btn="fire" aria-label="Fire">FIRE</button>
+    <button class="cbtn jump" data-btn="jump" aria-label="Jump"><span class="foot-only">JUMP</span><span class="car-only">BRAKE</span></button>
+    <button class="cbtn sprint" data-btn="sprint" aria-label="Sprint"><span class="foot-only">DAUD</span><span class="car-only">HORN</span></button>
+    <button class="cbtn enter" data-btn="enter" aria-label="Gaadi">GAADI</button>
+    <button class="cbtn wpn" data-btn="weapon" aria-label="Weapon">WPN</button>
+    <button class="cbtn phone" data-btn="phone" aria-label="Phone">PHONE</button>
+  </div>
+  <button id="prompt" class="prompt hidden" data-btn="interact"></button>
+</section>
+
+<!-- DIALOGUE -->
+<div id="letterbox" class="letterbox hidden"><i></i><i></i></div>
+<section id="dialogue" class="dialogue hidden">
+  <img id="dlg-img" class="dlg-img" alt="" />
+  <div class="dlg-body">
+    <div id="dlg-name" class="dlg-name"></div>
+    <div id="dlg-text" class="dlg-text"></div>
+    <div class="dlg-hint">Tap karke aage badho ▸</div>
+  </div>
+</section>
+
+<!-- PHONE -->
+<section id="phone" class="overlay hidden">
+  <div class="phone">
+    <div class="phone-head"><span>Sonapur Mobile</span><span id="phone-clock"></span><button class="icon-btn" data-close="phone" aria-label="Close">✕</button></div>
+    <nav class="phone-tabs">
+      <button data-tab="rishte" class="on">Rishte</button>
+      <button data-tab="kahani">Kahani</button>
+      <button data-tab="jobs">Kaam</button>
+      <button data-tab="stats">Arjun</button>
+      <button data-tab="settings">Settings</button>
+    </nav>
+    <div id="phone-body" class="phone-body"></div>
+  </div>
+</section>
+
+<!-- MAP -->
+<section id="mapview" class="overlay hidden">
+  <div class="map-panel">
+    <div class="map-head"><span>Sonapur — Naksha</span><span class="map-tip">Tap karke waypoint lagao</span><button class="icon-btn" data-close="mapview" aria-label="Close">✕</button></div>
+    <canvas id="bigmap"></canvas>
+    <div class="legend">
+      <span><i style="background:#ffb02e"></i>Mission</span><span><i style="background:#2de2c8"></i>Ghar</span><span><i style="background:#7ad1ff"></i>Police</span><span><i style="background:#ff6b9a"></i>Hospital</span><span><i style="background:#c9ff5c"></i>Dukaan / Khaana</span>
+    </div>
+  </div>
+</section>
+
+<!-- SHOP -->
+<section id="shop" class="overlay hidden">
+  <div class="panel shop-panel">
+    <div class="map-head"><span id="shop-title">Shastra Bhandar</span><button class="icon-btn" data-close="shop" aria-label="Close">✕</button></div>
+    <div id="shop-body" class="shop-body"></div>
+  </div>
+</section>
+
+<!-- PAUSE -->
+<section id="pause" class="overlay hidden">
+  <div class="panel pause-panel">
+    <div class="pause-title">RUKO ZARA</div>
+    <button class="btn-primary" id="btn-resume">Wapas Khelo</button>
+    <button class="btn-ghost" id="btn-pmap">Naksha</button>
+    <button class="btn-ghost" id="btn-pphone">Phone</button>
+    <div class="pause-help">WASD · Mouse drag · Shift · Space · F · J · Q · E · M · P</div>
+  </div>
+</section>
+
+<!-- DEATH -->
+<section id="death" class="screen-fx hidden"><div id="death-t" class="death-t">KHALLAS</div><div id="death-s" class="death-s"></div></section>
+<div id="fade" class="fade"></div>
+
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
