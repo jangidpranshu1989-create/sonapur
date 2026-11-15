@@ -20,12 +20,14 @@ export const G = {
   weapons: { fists: true, pistol: false, smg: false, shotgun: false, rifle: false },
   ammo: { pistol: 0, smg: 0, shotgun: 0, rifle: 0 },
   armor: 0,
-  settings: { music: true, sfx: true, fps: true, sens: 1, steer: 'buttons', assist: true, cam: 0 },
+  settings: { autoRes: true, music: true, sfx: true, fps: true, sens: 1, steer: 'buttons', assist: true, cam: 0 },
   flags: {},
 };
 export const QUALITY = {
-  low: { pr: 1, shadows: true, shadowMap: 1024, shadowR: 45, peds: 9, traffic: 8, fogFar: 520, outlineDist: 35, clouds: 10, prMax: 1, bloomScale: 0.35, post: true, leafCards: 10, aniso: 2 },
-  medium: { pr: 1.5, shadows: true, shadowMap: 2048, shadowR: 70, peds: 15, traffic: 13, fogFar: 760, outlineDist: 60, clouds: 18, prMax: 1.5, bloomScale: 0.5, post: true, leafCards: 14, aniso: 4 },
-  ultra: { pr: 2, shadows: true, shadowMap: 4096, shadowR: 120, peds: 28, traffic: 24, fogFar: 1300, outlineDist: 140, clouds: 30, prMax: 2.5, bloomScale: 0.6, post: true, leafCards: 22, aniso: 16 },
-  high: { pr: 2, shadows: true, shadowMap: 2048, shadowR: 90, peds: 22, traffic: 18, fogFar: 980, outlineDist: 110, clouds: 26, prMax: 2, bloomScale: 0.5, post: true, leafCards: 18, aniso: 8 },
+  // lite: for entry-level phones (Mali-G52 / Adreno 6xx / 3-4 GB RAM) — direct render, no shadows
+  lite: { tier: 'lite', pr: 0.85, shadows: false, shadowMap: 512, shadowR: 40, peds: 7, traffic: 6, fogFar: 380, outlineDist: 25, clouds: 6, prMax: 0.9, bloomScale: 0.3, post: false, leafCards: 7, aniso: 1, pedDist: 70, envThr: 0.15, envMinT: 30, shadowEvery: 0, lodDist: 45, cheapMats: true },
+  low: { tier: 'low', pr: 1, shadows: true, shadowMap: 1024, shadowR: 45, peds: 9, traffic: 8, fogFar: 520, outlineDist: 35, clouds: 10, prMax: 1, bloomScale: 0.35, post: true, leafCards: 10, aniso: 2, pedDist: 95, envThr: 0.1, envMinT: 20, shadowEvery: 2, lodDist: 60, cheapMats: true },
+  medium: { tier: 'medium', pedDist: 130, envThr: 0.07, envMinT: 10, shadowEvery: 1, lodDist: 90, pr: 1.5, shadows: true, shadowMap: 2048, shadowR: 70, peds: 15, traffic: 13, fogFar: 760, outlineDist: 60, clouds: 18, prMax: 1.5, bloomScale: 0.5, post: true, leafCards: 14, aniso: 4 },
+  ultra: { tier: 'ultra', pedDist: 170, envThr: 0.035, envMinT: 0, shadowEvery: 1, lodDist: 160, pr: 2, shadows: true, shadowMap: 4096, shadowR: 120, peds: 28, traffic: 24, fogFar: 1300, outlineDist: 140, clouds: 30, prMax: 2.5, bloomScale: 0.6, post: true, leafCards: 22, aniso: 16 },
+  high: { tier: 'high', pedDist: 160, envThr: 0.05, envMinT: 5, shadowEvery: 1, lodDist: 120, pr: 2, shadows: true, shadowMap: 2048, shadowR: 90, peds: 22, traffic: 18, fogFar: 980, outlineDist: 110, clouds: 26, prMax: 2, bloomScale: 0.5, post: true, leafCards: 18, aniso: 8 },
 };

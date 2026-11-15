@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { clamp, angDiff, rng, pick } from './toon.js';
-import { buildCar, CM } from './carmodel.js';
+import { buildCar, CM, paintMat } from './carmodel.js';
 import { G } from './state.js';
 import { stepPhys } from './carphys.js';
 import { groundAt, collideWorld, railClamp, surf, isLand, WATER_Y, BOUNDS } from './city.js';
@@ -22,7 +22,19 @@ export const TRAFFIC_MIX = ['sedan', 'sedan', 'sedan', 'taxi', 'taxi', 'rickshaw
 export const LIGHT_MAT = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 1.36, 1.2) });
 export const TAIL_MAT = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 0.06, 0.04) });
 export const SIREN = { red: new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 0.1, 0.2) }), blue: new THREE.MeshBasicMaterial({ color: new THREE.Color(0.2, 0.6, 5) }) };
-function carModel(type, color) { return buildCar(type, SPECS[type], color, LIGHT_MAT, TAIL_MAT, SIREN); }
+// model pool: traffic constantly spawns/despawns cars; rebuilding 20-30 meshes each time caused 10 ms hitches
+const POOL = new Map();
+function recolor(m, color) {
+  if (m.color === color) return; const from = paintMat(m.color), to = paintMat(color);
+  m.grp.traverse(o => { if (!o.isMesh) return; if (o.material === from) o.material = to; else if (Array.isArray(o.material) && o.material.includes(from)) o.material = o.material.map(x => x === from ? to : x); });
+  m.color = color;
+}
+function carModel(type, color) {
+  const arr = POOL.get(type);
+  if (arr && arr.length) { const m = arr.pop(); recolor(m, color); m.grp.rotation.set(0, 0, 0); m.body.rotation.set(0, 0, 0); m.body.position.set(0, 0, 0); m.grp.visible = true; if (m.siren) m.siren.visible = true; return m; }
+  const m = buildCar(type, SPECS[type], color, LIGHT_MAT, TAIL_MAT, SIREN); m.color = color; return m;
+}
+export function prewarmCars(list) { for (const [type, n] of list) { if (!POOL.has(type)) POOL.set(type, []); const a = POOL.get(type); while (a.length < n) { const c = SPECS[type].colors[a.length % SPECS[type].colors.length]; const m = buildCar(type, SPECS[type], c, LIGHT_MAT, TAIL_MAT, SIREN); m.color = c; a.push(m); } } }
 
 // ------------------------------------------------------------------ skid marks (ring buffer of quads)
 const SKID_N = 600;
@@ -44,7 +56,7 @@ export class Vehicle {
     this.id = vid++; this.type = type; this.spec = s;
     this.color = color || pick(Math.random, s.colors);
     const m = carModel(type, this.color);
-    this.mesh = m.grp; this.body = m.body; this.wheels = m.wheels; this.siren = m.siren; this.paints = m.paints; this.glasses = m.glasses; this.lastSpeed = 0; this.bodyPitch = 0; this.bodyRoll = 0; this.skidT = 0;
+    this.mesh = m.grp; this.body = m.body; this.wheels = m.wheels; this.siren = m.siren; this.paints = m.paints; this.glasses = m.glasses; this.model = m; this.lod = false; this.lastSpeed = 0; this.bodyPitch = 0; this.bodyRoll = 0; this.skidT = 0;
     this.pos = this.mesh.position; this.pos.set(x, groundAt(x, z, 0), z);
     this.heading = heading; this.speed = 0; this.lat = 0; this.steer = 0; this.yawRate = 0;
     this.hp = s.hp; this.maxHp = s.hp; this.dead = false; this.burn = 0; this.fireT = 0;
@@ -154,9 +166,20 @@ export class Vehicle {
     for (const m of this.glasses || []) if (!Array.isArray(m.material)) m.material = CM.burntGlass;
     if (this.siren) this.siren.visible = false;
   }
+  setLod(on) {
+    if (on === this.lod || !this.model?.detail) return; this.lod = on;
+    for (const d of this.model.detail) d.visible = !on;
+    for (const w of this.wheels) w.children[0].castShadow = !on;
+  }
   remove() {
     G.scene.remove(this.mesh);
     const i = G.vehicles.indexOf(this); if (i >= 0) G.vehicles.splice(i, 1);
+    if (this.model && !this.dead && !this.removed) {
+      this.setLod(false);
+      if (!POOL.has(this.type)) POOL.set(this.type, []);
+      const arr = POOL.get(this.type); if (arr.length < 4) arr.push(this.model);
+    }
+    this.removed = true;
   }
 }
 

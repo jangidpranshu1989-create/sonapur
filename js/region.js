@@ -498,7 +498,7 @@ export function buildRegion(api) {
     const tg = new THREE.BufferGeometry().copy(parts[0]); const merged = parts.length ? (() => { const pos = []; const nor = []; for (const p of parts) { const ng = p.toNonIndexed(); pos.push(...ng.attributes.position.array); nor.push(...ng.attributes.normal.array); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); return g; })() : tg;
     const tm = new THREE.InstancedMesh(merged, new THREE.MeshStandardMaterial({ color: '#a7a299', roughness: 0.95 }), tet.length); const dm = new THREE.Object3D();
     tet.forEach(([x, z, ry], i) => { dm.position.set(x, -1.6, z); dm.rotation.set(ry * 0.4, ry, ry * 0.2); dm.scale.setScalar(1.15); dm.updateMatrix(); tm.setMatrixAt(i, dm.matrix); });
-    tm.castShadow = G.q.shadows; tm.receiveShadow = true; scene.add(tm);
+    tm.castShadow = G.q.shadows; tm.receiveShadow = true; tm.computeBoundingSphere(); tm.userData.cull = true; scene.add(tm);
     // promenade railing + seating + benches
     for (let z = tz0; z < tz1; z += 20) { solid(BX(0.12, 1.0, 20, COAST + 1.2, 0.65, z + 10), '#c9c6bf', COAST, z, 0); solid(BX(0.18, 0.12, 20, COAST + 1.2, 1.15, z + 10), '#e9e6df', COAST, z, 0); }
     for (let z = tz0 + 10; z < tz1; z += 40) solid(BX(1.4, 0.45, 3.2, COAST + 3.2, 0.4, z), '#8a8680', COAST, z, 0.04);

@@ -124,7 +124,8 @@ export const UI = {
       h += `<div class="stat-grid">${[['Missions', S.missions], ['Dushman dhere', S.kills], ['Gaadiyan churayi', S.carsStolen], ['Drive (km)', (S.distDriven / 1000).toFixed(1)], ['Paidal (km)', (S.distWalked / 1000).toFixed(1)], ['Nishana %', S.shots ? Math.round(S.hits / S.shots * 100) : 0], ['Pakde gaye', S.busted], ['Khallas', S.wasted], ['Kamaaya', fmt(S.earned)], ['Kharcha', fmt(S.spent)]].map(([a, b]) => `<div class="stat"><small>${a}</small><b>${b}</b></div>`).join('')}</div>`;
     } else if (T === 'settings') {
       const seg = (k, opts) => `<div class="seg">${opts.map(([v, l]) => `<button data-set="${k}" data-v="${v}" class="${String(G.settings[k] ?? G[k]) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-      h += `<div class="set-row"><span>Graphics</span>${seg('quality', [['low', 'Low'], ['medium', 'Med'], ['high', 'High'], ['ultra', 'Ultra']])}</div>`;
+      h += `<div class="set-row"><span>Graphics</span>${seg('quality', [['lite', 'Lite'], ['low', 'Low'], ['medium', 'Med'], ['high', 'High'], ['ultra', 'Ultra']])}</div>`;
+      h += `<div class="set-row"><span>Auto smooth (resolution)</span>${seg('autoRes', [[true, 'On'], [false, 'Off']])}</div>`;
       h += `<div class="set-row"><span>Steering</span>${seg('steer', [['buttons', 'Buttons'], ['tilt', 'Tilt phone']])}</div>`;
       h += `<div class="set-row"><span>Driving assist (ESC/TC)</span>${seg('assist', [[true, 'On'], [false, 'Off']])}</div>`;
       h += `<div class="set-row"><span>Car camera</span>${seg('cam', [[0, 'Chase'], [1, 'Paas'], [2, 'Bonnet']])}</div>`;
@@ -302,7 +303,7 @@ export const UI = {
     // area name
     const ar = areaAt(P.pos.x, P.pos.z);
     if (ar !== this.lastArea) { this.lastArea = ar; e.area.textContent = DISTRICT_NAME[ar] || ''; e.area.classList.remove('hidden'); e.area.classList.remove('show'); void e.area.offsetWidth; e.area.classList.add('show'); clearTimeout(this.aT); this.aT = setTimeout(() => e.area.classList.add('hidden'), 2600); }
-    this.mmT = (this.mmT || 0) - dt; if (this.mmT <= 0) { this.mmT = G.quality === 'low' ? 0.08 : 0.04; this.drawMini(); }
+    this.mmT = (this.mmT || 0) - dt; if (this.mmT <= 0) { this.mmT = G.quality === 'low' || G.quality === 'lite' ? 0.1 : 0.05; this.drawMini(); }
     this.drawSpeedo(dt);
     if (this.overlay === 'mapview') { this.bigT = (this.bigT || 0) - dt; if (this.bigT < 0) { this.bigT = 0.5; this.drawBig(); } }
   },
@@ -332,8 +333,12 @@ export const UI = {
     c.save(); c.fillStyle = '#3b5566'; c.fillRect(0, 0, W, H);
     c.translate(cx, cy); c.rotate(G.camYaw + Math.PI); c.scale(sc, sc);
     c.translate(-(pp.x - MAPI.x0) * MAPI.s, -(pp.z - MAPI.z0) * MAPI.s);
-    if (this.mapImg) c.drawImage(this.mapImg, 0, 0);
     const X = (x) => (x - MAPI.x0) * MAPI.s, Z = (z) => (z - MAPI.z0) * MAPI.s;
+    if (this.mapImg) { // blit only the part of the big map around the player (was the whole map every tick)
+      const mi = this.mapImg, rr = Math.hypot(W, H) / sc, px = X(pp.x), pz = Z(pp.z);
+      const sx = Math.max(0, Math.floor(px - rr)), sy = Math.max(0, Math.floor(pz - rr)), ex = Math.min(mi.width, Math.ceil(px + rr)), ey = Math.min(mi.height, Math.ceil(pz + rr));
+      if (ex > sx && ey > sy) c.drawImage(mi, sx, sy, ex - sx, ey - sy, sx, sy, ex - sx, ey - sy);
+    }
     const rt = this.route();
     if (rt) { c.strokeStyle = rt.color; c.lineWidth = 6 / sc; c.lineJoin = 'round'; c.lineCap = 'round'; c.beginPath(); c.moveTo(X(pp.x), Z(pp.z)); for (const p of rt.pts.slice(1)) c.lineTo(X(p[0]), Z(p[1])); c.stroke(); }
     const R = Math.min(cx, cy, H - cy) / sc * 0.95;

@@ -574,21 +574,37 @@ export function buildCity(scene, progress = () => { }) {
   progress(0.6, 'Ped-paudhe laga rahe hain…');
   // ---------------- Trees, palms, lamps (instanced)
   const dummy = new THREE.Object3D();
-  const inst = (geo, mat, arr, set) => { const m = new THREE.InstancedMesh(geo, mat, arr.length); arr.forEach((a, i) => { set(a); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); }); m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); scene.add(m); return m; };
+  // instances are bucketed into ~260 m map cells so each cell is frustum + distance culled on its own
+  // (one giant city-wide InstancedMesh was being drawn in full every frame -> 800k+ tris on phones)
+  const CELL = 360;
+  const inst = (geo, mat, arr, set, col) => {
+    const cells = new Map();
+    arr.forEach((a, i) => { const k = Math.floor(a[0] / CELL) + ':' + Math.floor(a[1] / CELL); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(i); });
+    const out = [];
+    for (const idx of cells.values()) {
+      const m = new THREE.InstancedMesh(geo, mat, idx.length);
+      idx.forEach((ai, j) => { set(arr[ai]); dummy.updateMatrix(); m.setMatrixAt(j, dummy.matrix); if (col) m.setColorAt(j, col(arr[ai])); });
+      m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      m.computeBoundingSphere(); m.userData.cull = true; scene.add(m); out.push(m);
+    }
+    out.setShadow = (v) => { for (const m of out) m.castShadow = v; return out; };
+    return out;
+  };
   const trunk = mergeSimple([new THREE.CylinderGeometry(0.16, 0.3, 4.2, 7).translate(0, 2.1, 0), new THREE.CylinderGeometry(0.06, 0.12, 2.2, 5).rotateZ(0.7).translate(0.7, 3.6, 0), new THREE.CylinderGeometry(0.05, 0.11, 2.0, 5).rotateZ(-0.6).rotateY(2).translate(-0.4, 3.8, 0.4)].map(g => worldUV(g, 1.5)));
   const tset = ([x, z, s]) => { dummy.position.set(x, 0.15, z); dummy.rotation.set(0, (x * 13 + z) % 6, 0); dummy.scale.setScalar(s); };
   const tA = trees.filter((t, i) => i % 2 === 0), tB = trees.filter((t, i) => i % 2 === 1);
-  inst(trunk, M.bark, trees, tset).castShadow = G.q.shadows;
+  const lowTier = G.q.tier === 'lite' || G.q.tier === 'low';
+  inst(trunk, M.bark, trees, tset).setShadow(G.q.shadows && !lowTier);
   for (const [arr, sd] of [[tA, 3], [tB, 7]]) {
     const cg = crownGeo(2.6, 5.0, G.q.leafCards || 14, sd);
-    const cm = inst(cg, M.leaf, arr, tset); cm.castShadow = G.q.shadows;
     // per-instance colour variation
-    const col = new THREE.Color(); arr.forEach((t, i) => { col.setHSL(0.22 + ((t[0] * 7.1 + t[1] * 3.3) % 1) * 0.08, 0.35 + ((t[0] * 1.7) % 1) * 0.25, 0.42 + ((t[1] * 2.3) % 1) * 0.16); cm.setColorAt(i, col); }); cm.instanceColor.needsUpdate = true;
-    inst(new THREE.IcosahedronGeometry(1.9, 1).scale(1, 0.75, 1).translate(0, 5.0, 0), M.leafFill, arr, tset);
+    const col = new THREE.Color();
+    inst(cg, M.leaf, arr, tset, (t) => col.setHSL(0.22 + ((t[0] * 7.1 + t[1] * 3.3) % 1) * 0.08, 0.35 + ((t[0] * 1.7) % 1) * 0.25, 0.42 + ((t[1] * 2.3) % 1) * 0.16)).setShadow(G.q.shadows);
+    inst(new THREE.IcosahedronGeometry(1.9, lowTier ? 0 : 1).scale(1, 0.75, 1).translate(0, 5.0, 0), M.leafFill, arr, tset);
   }
   for (const t of trees) addCircle(t[0], t[1], 0.4 * t[2], 6);
   const ptrunk = worldUV(new THREE.CylinderGeometry(0.17, 0.28, 7.2, 8, 6).translate(0, 3.6, 0).applyMatrix4(new THREE.Matrix4().makeShear(0, 0, 0.08, 0, 0, 0)), 1.2);
-  inst(ptrunk, M.bark, palms, tset); inst(palmCrownGeo(), M.frond, palms, tset).castShadow = G.q.shadows;
+  inst(ptrunk, M.bark, palms, tset); inst(palmCrownGeo(), M.frond, palms, tset).setShadow(G.q.shadows);
   for (const t of palms) addCircle(t[0], t[1], 0.35, 7);
   const pole = mergeGeometries([new THREE.CylinderGeometry(0.1, 0.14, 7.5, 5).translate(0, 3.75, 0), new THREE.BoxGeometry(0.12, 0.12, 2.2).translate(0, 7.4, 1.0)].map(g => { g.deleteAttribute('uv'); return g; }));
   const head = new THREE.BoxGeometry(0.5, 0.18, 0.9).translate(0, 7.3, 2.0);
@@ -646,7 +662,7 @@ export function buildCity(scene, progress = () => { }) {
     const pset = ([x, z, ry]) => { dummy.position.set(x, 0.15, z); dummy.rotation.set(0, ry, 0); dummy.scale.setScalar(1); };
     if (poles.length) {
       const poleMat = new THREE.MeshStandardMaterial({ color: '#8a857c', roughness: 0.9 });
-      inst(pg, poleMat, poles, pset).castShadow = G.q.shadows;
+      inst(pg, poleMat, poles, pset).setShadow(G.q.shadows);
       const trs = poles.filter(p => p[3] > 0.8); if (trs.length) inst(tr, M.metal, trs, pset);
       const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wpos, 3));
       const wl = new THREE.LineSegments(wg, M.wire); wl.frustumCulled = false; scene.add(wl);
@@ -677,7 +693,7 @@ export function buildCity(scene, progress = () => { }) {
     const mat = M[key] || M.paint;
     const m = new THREE.Mesh(mergeGeometries(c[key]), mat);
     m.receiveShadow = G.q.shadows; m.castShadow = G.q.shadows && !RECV.has(key);
-    m.name = 'ch_' + key; if (key === 'marks') m.renderOrder = 1;
+    m.name = 'ch_' + key; if (key === 'marks') m.renderOrder = 1; m.geometry.computeBoundingSphere(); m.userData.cull = true;
     scene.add(m);
   }
   progress(0.85, 'Naksha bana rahe hain…');

@@ -169,7 +169,8 @@ export function dayNight(center) {
   R.sun.color.copy(tmpC); R.sun.intensity = lerp(A[2], B[2], t) * (G.q.sunMul || 1) * (G.sunWx ?? 1);
   R.renderer.toneMappingExposure = lerp(A[3], B[3], t) * (G.exposureMul || 1);
   R.scene.fog.color.set(A[4]).lerp(tmpC2.set(B[4]), t);
-  R.scene.fog.density = lerp(A[5], B[5], t) * (G.fogMul || 1);
+  // never thinner than what hides the distance-cull edge (city chunks beyond ~1.15x fogFar are not drawn)
+  R.scene.fog.density = Math.max(lerp(A[5], B[5], t) * (G.fogMul || 1), 1.8 / (G.q.fogFar * 1.15));
   R.hemi.intensity = lerp(A[6], B[6], t);
   R.hemi.color.set(night > 0.5 ? '#5a6aa0' : '#bcd4ff');
   R.scene.environmentIntensity = lerp(1.0, 0.32, night);
@@ -194,13 +195,14 @@ export function dayNight(center) {
     R.sun.position.x = R.sun.target.position.x + kd.x * 300; R.sun.position.z = R.sun.target.position.z + kd.z * 300;
   }
   // refresh IBL when sun moved enough
-  if (sunDir.distanceTo(R.envSun) > 0.035 || !R.envRT) {
-    R.envSun.copy(sunDir);
+  // (PMREM regen is a ~10-40 ms GPU hitch on phones -> throttled per tier)
+  if (!R.envRT || (sunDir.distanceTo(R.envSun) > (G.q.envThr || 0.05) && G.time - (R.envT ?? -1e9) > (G.q.envMinT || 0))) {
+    R.envSun.copy(sunDir); R.envT = G.time;
     const eu = R.envSky.material.uniforms; eu.sunPosition.value.copy(sunDir); eu.turbidity.value = su.turbidity.value;
     R.envGround.material.color.set('#3a3836').multiplyScalar(lerp(1, 0.08, night));
     R.envBM.color.set('#2a2c30').multiplyScalar(lerp(1, 0.25, night));
     if (night > 0.6) R.envBM.color.setRGB(0.12, 0.1, 0.08);
-    const old = R.envRT; R.envRT = R.pmrem.fromScene(R.envScene, 0.02, 1, 1200); R.scene.environment = R.envRT.texture; if (old) old.dispose();
+    const old = R.envRT; R.envRT = R.pmrem.fromScene(R.envScene, 0.02, 1, 1200, { size: G.q.tier === 'lite' || G.q.tier === 'low' ? 64 : 256 }); R.scene.environment = R.envRT.texture; if (old) old.dispose();
   }
 }
 export function updateRender(dt, cam) {

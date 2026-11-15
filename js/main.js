@@ -3,10 +3,11 @@ import { G, QUALITY } from './state.js';
 import { Store } from './store.js';
 import { buildCity, MAT, POI, rayWorld, METRO, WATER_Y, COAST, groundAt, ISLAND, rp } from './city.js';
 import { toon, OUTLINE, canvasTex, clamp, lerp, angDiff, B } from './toon.js';
-import { vehicleCollisions, Vehicle, LIGHT_MAT, TAIL_MAT } from './vehicle.js';
+import { vehicleCollisions, Vehicle, LIGHT_MAT, TAIL_MAT, prewarmCars } from './vehicle.js';
+import { setCheapMats } from './carmodel.js';
 import { initRender, resizeRender, dayNight, updateRender, renderFrame, addLampGlows, R } from './render.js';
 import { loadHumanAssets } from './human.js';
-import { Actor, updateFighter, updateFriend, updateStatic, actorVsVehicles } from './actors.js';
+import { Actor, updateFighter, updateFriend, updateStatic, actorVsVehicles, prewarmPeds } from './actors.js';
 import { Traffic, Police, spawnCop } from './traffic.js';
 import { JAIL_GATE } from './world.js';
 import { FX } from './fx.js';
@@ -31,22 +32,40 @@ const qParam = new URLSearchParams(location.search).get('q');
 const isMobile = matchMedia('(pointer:coarse)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
 // Native APK (Capacitor): deeper build — higher default preset, denser city, autosave, haptics
 G.native = Store.native;
-if (G.native) { QUALITY.native = { ...QUALITY.high, peds: 30, traffic: 26, fogFar: 1500, shadowMap: 2048, shadowR: 110, clouds: 28, leafCards: 20, prMax: 2 }; }
-G.quality = qParam && QUALITY[qParam] ? qParam : (G.native ? (Store.get('quality') || 'native') : isMobile ? 'low' : 'medium');
+// Auto graphics tier: read the GPU name + RAM/cores once and pick a preset that holds 60 fps.
+function autoQuality() {
+  let gpu = '';
+  try { const gl = document.createElement('canvas').getContext('webgl2') || document.createElement('canvas').getContext('webgl'); const ext = gl && gl.getExtension('WEBGL_debug_renderer_info'); gpu = (gl && (ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER))) || ''; gl?.getExtension('WEBGL_lose_context')?.loseContext(); } catch (e) { /* ignore */ }
+  G.gpu = gpu;
+  const mem = navigator.deviceMemory || 4, cores = navigator.hardwareConcurrency || 4;
+  if (/swiftshader|llvmpipe|software|basic render/i.test(gpu)) return 'low';
+  if (!isMobile) return /intel|uhd|iris/i.test(gpu) ? 'medium' : 'high';
+  let t = 1; // 0 lite · 1 low · 2 medium · 3 high
+  const ad = gpu.match(/Adreno[^0-9]*(\d{3})/i), mali = gpu.match(/(Mali|Immortalis)-G(\d+)/i);
+  if (ad) { const n = +ad[1]; t = n >= 730 ? 3 : n >= 650 ? 2 : n >= 615 ? 1 : 0; }
+  else if (mali) { const n = +mali[2]; t = n >= 710 ? 2 : (n >= 76 && n < 100) || n >= 610 ? 1 : 0; }
+  else if (/apple/i.test(gpu)) t = 2;
+  else if (/powervr|vivante|mali-t|mali-4/i.test(gpu)) t = 0;
+  if (mem <= 2 || cores <= 4) t = 0; else if (mem <= 4) t = Math.min(t, 1); else if (mem <= 6) t = Math.min(t, 2);
+  return ['lite', 'low', 'medium', 'high'][t];
+}
+const savedQ = G.native ? Store.get('quality') : null;
+G.quality = qParam && QUALITY[qParam] ? qParam : (savedQ && QUALITY[savedQ] ? savedQ : autoQuality());
 G.q = QUALITY[G.quality];
 function markQuality() { for (const b of document.querySelectorAll('[data-q]')) b.classList.toggle('on', b.dataset.q === G.quality); }
 markQuality();
 for (const b of document.querySelectorAll('[data-q]')) b.addEventListener('click', () => { G.quality = b.dataset.q; G.q = QUALITY[G.quality]; markQuality(); Audio.start(); Audio.ui(); });
 
 const canvas = $('game');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 G.renderer = renderer;
 const scene = new THREE.Scene(); G.scene = scene;
 const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 4200); G.camera = camera;
 function resize() {
   Orient.update(); const w = Orient.w, h = Orient.h;
-  if (R.composer) resizeRender(w, h, Math.min(devicePixelRatio || 1, G.q.prMax)); else { renderer.setPixelRatio(Math.min(devicePixelRatio || 1, G.q.prMax)); renderer.setSize(w, h, false); }
+  const pr = Math.max(0.45, Math.min(devicePixelRatio || 1, G.q.prMax) * (G.dynScale || 1));
+  if (R.composer) resizeRender(w, h, pr); else { renderer.setPixelRatio(pr); renderer.setSize(w, h, false); }
   camera.aspect = w / h;
   camera.fov = w < h ? 78 : 62; camera.updateProjectionMatrix();
 }
@@ -232,7 +251,7 @@ const Game = {
   },
   wasted() { if (G.mode === 'dead') return; this.respawn('wasted'); },
   busted() { if (G.mode === 'dead' || G.player.dead) return; this.respawn('busted'); },
-  setQuality(q) { G.quality = q; G.q = QUALITY[q]; resize(); setupShadows(); markQuality(); if (G.native) Store.set('quality', q); },
+  setQuality(q) { G.quality = q; G.q = QUALITY[q]; G.dynScale = 1; resize(); setupShadows(); markQuality(); if (G.native) Store.set('quality', q); },
   async teleport(x, z) {
     const P = G.player, fade = $('fade'); fade.classList.add('on'); await new Promise(r => setTimeout(r, 650));
     if (P.vehicle) PlayerCtl.exit();
@@ -245,7 +264,9 @@ const Game = {
 G.game = Game;
 
 function setupShadows() {
-  renderer.shadowMap.enabled = G.q.shadows; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // PCFSoft = many taps per pixel; plain PCF on phones is ~2x cheaper and looks almost the same
+  renderer.shadowMap.enabled = G.q.shadows; renderer.shadowMap.type = G.q.tier === 'high' || G.q.tier === 'ultra' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = (G.q.shadowEvery || 1) <= 1;
   const sun = R.sun; sun.castShadow = G.q.shadows;
   if (G.q.shadows) {
     if (sun.shadow.map && sun.shadow.mapSize.x !== G.q.shadowMap) { sun.shadow.map.dispose(); sun.shadow.map = null; }
@@ -265,8 +286,7 @@ async function build() {
   const progress = (p, m) => { fill.style.width = Math.round(p * 100) + '%'; if (m) msg.textContent = m; };
   await new Promise(r => setTimeout(r, 60));
   resize();
-  renderer.shadowMap.enabled = G.q.shadows; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  setupShadows();
+  setupShadows(); setCheapMats(!!G.q.cheapMats);
   progress(0.05, 'Sadkein bichha rahe hain…');
   await new Promise(r => setTimeout(r, 30));
   const res = buildCity(scene, progress);
@@ -275,6 +295,7 @@ async function build() {
   backdrop(); train = makeTrain(); FX.init(scene); Weather.init(); Venues.init(); G.life = Life; if (res.glows) addLampGlows(res.glows);
   progress(0.9, 'Kirdaar taiyaar ho rahe hain…');
   await loadHumanAssets((p) => progress(0.9 + p * 0.08));
+  prewarmPeds(G.q.tier === 'lite' ? 8 : 12); prewarmCars([['police', 2], ['taxi', 2], ['rickshaw', 2], ['sedan', 2], ['suv', 1], ['van', 1]]);
   createPlayer(POI.station.x - 6, POI.station.z - 0.5);
   G.player.heading = G.camYaw = Math.atan2(20, -12);
   UI.init(); Input.init(); G.weatherSys = Weather; Net.init(); Places.init();
@@ -284,7 +305,7 @@ async function build() {
   dayNightTick(); renderer.compile(scene, camera);
   await new Promise(r => setTimeout(r, 200));
   $('loading').classList.add('hidden'); $('hud').classList.remove('hidden'); $('controls').classList.remove('hidden');
-  built = true; G.mode = 'play';
+  buildCullList(); built = true; G.mode = 'play';
   if (G.native) {
     G.haptic = (ms) => { try { navigator.vibrate?.(ms); } catch (e) { } };
     const sv = Store.get('autosave'); if (sv && UI.loadCode(sv)) { startMode = startMode === 'story' && G.missions?.storyIdx > 0 ? 'free' : startMode; UI.toast('Autosave load ho gaya', 'ok'); }
@@ -306,6 +327,8 @@ $('btn-howto').addEventListener('click', () => $('howto').classList.toggle('hidd
 
 // ------------------------------------------------------------------ main loop
 let last = performance.now();
+const PF = (window.__pf = { on: false, t: {}, mx: {} });
+function pf(k, f) { if (!PF.on) return f(); const t0 = performance.now(); const r = f(); const d = performance.now() - t0; PF.t[k] = (PF.t[k] || 0) + d; PF.mx[k] = Math.max(PF.mx[k] || 0, d); return r; }
 function step(dt) {
   G.realDt = dt;
   const live = G.mode === 'play' || G.mode === 'dialogue' || G.mode === 'dead';
@@ -327,10 +350,11 @@ function step(dt) {
     if (G.clock >= 1440) { G.clock -= 1440; G.day++; }
   }
   const P = G.player;
-  PlayerCtl.update(dt);
-  Traffic.update(dt);
-  Police.update(dt);
+  pf('player', () => PlayerCtl.update(dt));
+  pf('traffic', () => Traffic.update(dt));
+  pf('police', () => Police.update(dt));
   const cx = camera.position.x, cz = camera.position.z;
+  const _ta = performance.now();
   for (let i = G.actors.length - 1; i >= 0; i--) {
     const a = G.actors[i]; if (!a) continue;
     a.distToCam = Math.hypot(a.pos.x - cx, a.pos.z - cz);
@@ -338,24 +362,71 @@ function step(dt) {
     else if (a.kind === 'friend') updateFriend(a, dt);
     else if (a.kind === 'npc') updateStatic(a, dt);
     if (a.kind !== 'player' && a.distToCam < 160) { if (!a.vehicle) actorVsVehicles(a, dt); a.animate(dt); }
-    a.mesh.visible = a.kind === 'player' ? !P.vehicle : (!a.vehicle && a.distToCam < 170);
+    a.mesh.visible = a.kind === 'player' ? !P.vehicle : (!a.vehicle && a.distToCam < (a.kind === 'ped' ? (G.q.pedDist || 170) : 170));
     if (a.dead && a.kind === 'goon' && !a.mission) { a.deadT += dt; if (a.deadT > 20) a.remove(); }
   }
-  vehicleCollisions(dt);
-  for (const v of G.vehicles) { v.distToCam = Math.hypot(v.pos.x - cx, v.pos.z - cz); v.mesh.visible = v.distToCam < G.q.fogFar * 0.75; }
+  if (PF.on) { const d = performance.now() - _ta; PF.t.actors = (PF.t.actors || 0) + d; PF.mx.actors = Math.max(PF.mx.actors || 0, d); }
+  pf('vcoll', () => vehicleCollisions(dt));
+  for (const v of G.vehicles) { v.distToCam = Math.hypot(v.pos.x - cx, v.pos.z - cz); v.mesh.visible = v.distToCam < G.q.fogFar * 0.75; if (v.mesh.visible && v.setLod) v.setLod(v.distToCam > (G.q.lodDist || 120) && v !== P.vehicle); }
+  pf('cull', () => cullTick());
   if (train) { train.position.z += dt * 22; if (train.position.z > 820) train.position.z = -900; }
-  FX.update(dt); Missions.update(dt); Life.update(dt); UI.update(dt); Audio.update(dt);
+  pf('fx', () => FX.update(dt)); pf('missions', () => Missions.update(dt)); pf('life', () => Life.update(dt)); pf('ui', () => UI.update(dt)); pf('audio', () => Audio.update(dt));
   updateCamera(dt);
-  dayNightTick();
-  Weather.update(dt, camera); Venues.update(dt); Places.update(dt);
-  updateRender(dt, camera);
+  pf('daynight', () => dayNightTick());
+  pf('weather', () => Weather.update(dt, camera)); pf('venues', () => Venues.update(dt)); pf('places', () => Places.update(dt));
+  pf('updRender', () => updateRender(dt, camera));
   if (P.vehicle) { const v = P.vehicle; headlight.position.set(v.pos.x + Math.sin(v.heading) * 2, v.pos.y + 1.2, v.pos.z + Math.cos(v.heading) * 2); headlight.target.position.set(v.pos.x + Math.sin(v.heading) * 25, v.pos.y, v.pos.z + Math.cos(v.heading) * 25); }
   Input.endFrame();
 }
+// ------------------------------------------------------------------ distance culling (city chunks / instanced cells)
+const cullList = [];
+function buildCullList() {
+  cullList.length = 0; const v = new THREE.Vector3();
+  for (const o of scene.children) {
+    if (!o.userData.cull || !o.geometry) continue;
+    const bs = o.isInstancedMesh ? o.boundingSphere : o.geometry.boundingSphere; if (!bs) continue;
+    v.copy(bs.center).applyMatrix4(o.matrixWorld); cullList.push({ o, x: v.x, z: v.z, r: bs.radius });
+  }
+  G.cullCount = cullList.length;
+}
+let cullI = 0;
+function cullTick() {
+  if (!cullList.length) return;
+  const cx = camera.position.x, cz = camera.position.z, far = G.q.fogFar * 1.15 + (G.interior ? 0 : 0);
+  const n = Math.min(cullList.length, 160); // spread over frames
+  for (let k = 0; k < n; k++) { const c = cullList[cullI]; cullI = (cullI + 1) % cullList.length; c.o.visible = Math.hypot(c.x - cx, c.z - cz) - c.r < far; }
+}
+// ------------------------------------------------------------------ dynamic resolution + frame pacing
+G.dynScale = 1; let ftAvg = 16.7, ftT = 0, slowT = 0, sdt = 1 / 60, shF = 0;
+function perfGovernor(rawMs, dt) {
+  if (rawMs > 250 || G.mode !== 'play' || document.hidden) return;
+  ftAvg += (rawMs - ftAvg) * 0.06; ftT += dt;
+  if (ftT < 1.2) return; ftT = 0;
+  const auto = G.settings.autoRes !== false;
+  if (!auto) { if (G.dynScale !== 1) { G.dynScale = 1; resize(); } return; }
+  if (ftAvg > 21 && G.dynScale > 0.62) { G.dynScale = Math.max(0.6, G.dynScale - 0.1); resize(); }
+  else if (ftAvg < 14.5 && G.dynScale < 1) { G.dynScale = Math.min(1, G.dynScale + 0.05); resize(); }
+  // still slow at minimum resolution -> drop heavy effects one by one
+  if (G.dynScale <= 0.62 && ftAvg > 26) slowT += 1.2; else slowT = 0;
+  if (slowT >= 4) {
+    slowT = 0;
+    if (G.q.post !== false) { G.q = { ...G.q, post: false }; UI.toast('Smooth mode: effects kam kiye', 'ok'); }
+    else if (G.q.shadows) { G.q = { ...G.q, shadows: false }; setupShadows(); UI.toast('Smooth mode: shadows band', 'ok'); }
+  }
+}
+G.perf = () => ({ ftAvg: +ftAvg.toFixed(1), dynScale: G.dynScale, quality: G.quality, gpu: G.gpu, post: G.q.post, shadows: G.q.shadows, cull: cullList.filter(c => c.o.visible).length + '/' + cullList.length });
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (!G.manualTime) step(dt);
-  if (built && !G.manualTime) renderFrame();
+  const raw = now - last; last = now;
+  // smooth dt: a single hitch no longer makes the world jump forward
+  const dt = Math.max(0, Math.min(0.05, raw / 1000)); sdt += (Math.min(dt, sdt * 2.2) - sdt) * 0.35; sdt = Math.max(0.004, Math.min(0.05, sdt || 1 / 60));
+  if (!G.manualTime) {
+    step(sdt);
+    if (built) {
+      const se = G.q.shadows ? (G.q.shadowEvery || 1) : 0;
+      if (se > 1) renderer.shadowMap.needsUpdate = (++shF % se) === 0;
+      renderFrame(); perfGovernor(raw, dt);
+    }
+  }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

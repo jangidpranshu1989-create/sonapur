@@ -138,6 +138,8 @@ export const Places = {
       <p>1. Phone → <b>Jagah</b> app kholo. 2. Kisi jagah par <b>GPS</b> (khud jao) ya <b>Taxi</b> (seedha pahuncho) dabao. 3. Wahan zameen par <b>chamakta ghera</b> aur naam ka board dikhega. 4. Ghere me khade ho — neeche button aayega (jaise "Shastra Bhandar kholo") — use dabao, andar chale jaoge.</p>
       <h4>Kaun si cheez kahan</h4>
       <p><b>Gun shop</b>: Sonapur (Shastra Bhandar). <b>Kapde, dating, party, bank, property, naukri, bodyguard, car showroom</b>: Kesar Nagar. <b>Gym, politician party office, mafia haveli</b>: Rajgarh. Rajgarh / Kesar Nagar door hain — NH-48 expressway se gaadi chalao ya taxi lo.</p>
+      <h4>Career: kya kya ban sakte ho</h4>
+      <p><b>CEO</b>: NovaSoft (Kesar Tech Park) me formal kapde pehen ke naukri — Intern → Manager → VP → CEO (izzat 30 + ₹5L shares). <b>Neta</b>: Rajgarh party office — Party join → 3 rally → MLA → 5 vikas kaam → Mantri (izzat 50) → CM chunav (izzat 70). <b>Mafia Don</b>: Bandar Docks godown kharido → haveli me gang banao → paanchon gangs ke turf jeeto (har ilaake me 8 aadmi giraao) → Sonapur ka Don.</p>
       <h4>Paisa kaise kamaayein</h4>
       <p>Missions, Rozgaar Kendra ki naukri (Som–Shani, subah 8–11 duty shuru), property/business ki roz kamai, car dealer business, races.</p>
       <h4>Online dosto ke saath</h4>

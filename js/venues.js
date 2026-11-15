@@ -324,6 +324,15 @@ export const Venues = {
       { name: `Rally nikalo (${E.rallies}/3) — vote ${Math.round(E.votes)}%`, desc: 'Gaadiyon ka convoy · Rajgarh → Kesar → Sonapur', price: 15000, can: () => E.party && !E.mla, buy: () => { G.ui.closeOverlay('shop'); this.rally(); } },
       { name: 'Chunav lado — MLA', desc: E.mla ? 'Aap MLA ho' : `Jeetne ka chance ~${Math.round(clamp(E.votes + G.respect * 0.3, 5, 95))}%`, price: 50000, can: () => E.party && E.rallies >= 3 && !E.mla, owned: () => E.mla, buy: () => { G.ui.closeOverlay('shop'); this.election(); } },
     ];
+    // career ladder after MLA: vikas kaam -> Mantri -> Mukhyamantri (CM)
+    if (E.mla) {
+      const pj = E.projects || 0, PJ = ['Sadak + flyover', 'Sarkari hospital', 'School + college', 'Paani ki pipeline', 'Metro extension'];
+      items.push(
+        { name: `Vikas kaam: ${PJ[Math.min(pj, PJ.length - 1)]} (${pj}/5)`, desc: 'Ilaake mein kaam karao · izzat +5 · vote +6%', price: 100000, can: () => pj < 5, buy: () => { E.projects = pj + 1; G.respect = Math.min(100, G.respect + 5); E.votes = Math.min(100, (E.votes || 0) + 6); G.ui.banner('VIKAS KAAM', PJ[pj] + ' ka udghatan', `Izzat ${Math.round(G.respect)} · ${E.projects}/5 kaam`, false, 3.2); } },
+        { name: 'Mantri bano (Cabinet)', desc: E.minister ? 'Aap Mantri ho — roz ₹50,000' : `MLA + 3 vikas kaam + izzat 50 (abhi ${Math.round(G.respect)})`, price: 200000, can: () => !E.minister && pj >= 3 && G.respect >= 50, owned: () => E.minister, buy: () => { E.minister = true; G.respect = Math.min(100, G.respect + 10); G.ui.banner('MANTRI BAN GAYE', 'Arjun Rathore, Grih Mantri', 'Roz ₹50,000 · safed sarkari SUV bahar khadi hai', false, 5); const P = G.player; const v = new Vehicle('suv', P.pos.x + 5, P.pos.z + 5, P.heading, '#f2f2f2'); v.owned = true; v.persistent = true; v.parked = true; E.cars.push('suv'); G.lastCar = v; } },
+        { name: 'Mukhyamantri chunav (CM)', desc: E.cm ? 'Aap Sonapur ke CM ho' : `Mantri + 5 vikas kaam + izzat 70 · jeetne ka chance ~${Math.round(clamp(G.respect * 0.8 + (E.votes || 0) * 0.3, 10, 95))}%`, price: 1000000, can: () => E.minister && !E.cm && pj >= 5 && G.respect >= 70, owned: () => E.cm, buy: () => { G.ui.closeOverlay('shop'); this.cmElection(); } },
+      );
+    }
     G.ui.openShop('Jan Shakti Party Office', items);
   },
   rally() {
@@ -344,6 +353,17 @@ export const Venues = {
     if (Math.random() * 100 < chance) { E.mla = true; G.respect = Math.min(100, G.respect + 20); G.ui.banner('MLA BAN GAYE', 'Arjun Rathore, MLA', 'Roz ₹20,000 bhatta · police jaldi chhodti hai', false, 5); }
     else { E.rallies = 1; E.votes *= 0.7; G.ui.banner('HAAR GAYE', 'Agli baar', 'Aur rally nikalo, izzat badhao', true, 4); }
   },
+  async cmElection() {
+    const E = eco(); const chance = clamp(G.respect * 0.8 + (E.votes || 0) * 0.3, 10, 95);
+    await G.game.fadeTo(async () => { G.day++; G.clock = H(20); }, 'Vidhan Sabha chunav ka nateeja…');
+    if (Math.random() * 100 < chance) {
+      E.cm = true; G.respect = 100;
+      // Z+ security: 2 free commandos (no salary)
+      let n = 0; while (E.guards.length < 4 && n < 2) { E.guards.push({ id: 'commando', paidTill: 1e9, zplus: true }); n++; }
+      this.spawnGuards();
+      G.ui.banner('MUKHYAMANTRI', 'Arjun Rathore — Sonapur ke CM', 'Roz ₹1,50,000 · Z+ security (2 commando free)', false, 6);
+    } else { E.votes = (E.votes || 0) * 0.8; G.ui.banner('CM CHUNAV HAARE', 'Party aapke saath hai', 'Izzat aur vote badhao, phir lado', true, 4); }
+  },
   // ---------------------------------------------------------------- mafia + gangs
   haveli() {
     const E = eco(); const rel = E.gangRel.thakur || 0;
@@ -359,6 +379,7 @@ export const Venues = {
       { name: `Crew bharti karo (${E.crew}/6)`, desc: 'Gang member · roz ₹1,000 kharcha · saath ladega', price: 10000, can: () => E.crew < 6 && E.guards.length < 4, buy: () => { E.crew++; E.guards.push({ id: 'armed', paidTill: 1e9, crew: true }); this.spawnGuards(); } },
       { name: 'Turf status', desc: turfs, price: 0, can: () => false, buy: () => {} },
       { name: 'Hafta collection', desc: `Roz ${fmt(Object.keys(E.turf).length * 6000)} (${Object.keys(E.turf).length} ilaake)`, price: 0, can: () => false, buy: () => {} },
+      { name: E.don ? 'SONAPUR KA DON' : `Don banne ka raasta (${Object.keys(E.turf).length}/${Object.keys(GANGS).length})`, desc: E.don ? 'Saare turf aapke · roz ₹75,000 extra' : 'Saare gangs ke ilaake jeeto — phir poora Sonapur aapka', price: 0, can: () => false, owned: () => !!E.don, buy: () => {} },
     ]);
   },
   gangAt(area) { for (const [k, g] of Object.entries(GANGS)) if (g.area === area) return k; return null; },
@@ -381,7 +402,11 @@ export const Venues = {
   provoke(gk) { const E = eco(); E.gangRel[gk] = Math.min(E.gangRel[gk] || 0, -35); for (const a of this.gangs) if (a.gang === gk && !a.dead && Math.hypot(a.pos.x - G.player.pos.x, a.pos.z - G.player.pos.z) < 60) a.alerted = true; },
   gangKill(gk, area, from) {
     const E = eco(); if (from !== G.player && !from?.guard) return; E.gangKills[gk] = (E.gangKills[gk] || 0) + 1; E.gangRel[gk] = (E.gangRel[gk] || 0) - 10;
-    if (E.gang && E.gangKills[gk] >= 8 && !E.turf[area]) { E.turf[area] = gk; G.respect = Math.min(100, G.respect + 6); G.ui.banner('TURF JEETA', GANGS[gk].name + ' ka ilaaka ab aapka', `Roz ${fmt(6000)} hafta`, false, 4); }
+    if (E.gang && E.gangKills[gk] >= 8 && !E.turf[area]) {
+      E.turf[area] = gk; G.respect = Math.min(100, G.respect + 6);
+      if (Object.keys(E.turf).length >= Object.keys(GANGS).length && !E.don) { E.don = true; G.respect = 100; G.ui.banner('SONAPUR KA DON', 'Saare ilaake ab Rathore Gang ke', 'Roz ₹75,000 extra · har gang aapko salaam karti hai', false, 6); }
+      else G.ui.banner('TURF JEETA', GANGS[gk].name + ' ka ilaaka ab aapka', `Roz ${fmt(6000)} hafta · ${Object.keys(E.turf).length}/${Object.keys(GANGS).length} ilaake`, false, 4);
+    }
     else if (E.gang) G.ui.toast(`${GANGS[gk].name}: ${E.gangKills[gk]}/8 — turf ke liye`, 'warn');
   },
   // ---------------------------------------------------------------- races
@@ -422,6 +447,9 @@ export const Venues = {
     for (const p of PROPS) if (E.props[p.id] && p.income) { inc += p.income; E.props[p.id].earned = (E.props[p.id].earned || 0) + p.income; }
     if (E.dealer) inc += 3000;
     if (E.mla) inc += 20000;
+    if (E.minister) inc += 50000;
+    if (E.cm) inc += 150000;
+    if (E.don) inc += 75000;
     inc += Object.keys(E.turf).length * 6000;
     if (E.bank > 0) { const it = Math.round(E.bank * 0.01); E.bank += it; }
     // bodyguard salaries

@@ -13,12 +13,13 @@ export const WEAPONS = {
 };
 
 let aid = 1;
+export const PED_POOL = [];
 export class Actor {
   constructor(kind, look, x, z, o = {}) {
     this.id = aid++; this.kind = kind; this.name = o.name || null;
     this.lookKey = typeof look === 'string' ? look : null;
     const L = typeof look === 'string' ? LOOKS[look] : look;
-    this.h = makeHuman(L, o.lite ?? (kind === 'ped' || kind === 'cop' || kind === 'goon'));
+    this.h = o.h || makeHuman(L, o.lite ?? (kind === 'ped' || kind === 'cop' || kind === 'goon'));
     this.mesh = this.h.root; this.pos = this.mesh.position;
     this.pos.set(x, Math.max(0, groundAt(x, z, 0)), z);
     this.heading = o.heading || 0; this.vy = 0; this.vel = new THREE.Vector2();
@@ -99,8 +100,11 @@ export class Actor {
     for (const o of this.h.outlines) if (o) o.visible = vis;
   }
   remove() {
+    if (this.removed) return;
     G.scene.remove(this.mesh); this.removed = true;
     const i = G.actors.indexOf(this); if (i >= 0) G.actors.splice(i, 1);
+    // living street peds go back to a pool (SkeletonUtils.clone + new materials = 20-35 ms spike on phones)
+    if (this.kind === 'ped' && !this.dead && !this.mission && PED_POOL.length < 14) { this.setWeapon('fists'); this.h.prevDead = false; this.h.hurt = false; PED_POOL.push(this.h); }
   }
 }
 
@@ -175,7 +179,8 @@ let pedSeed = 1000;
 export function spawnPed(x, z, R) {
   const bi = clamp(Math.floor((x - R0) / STEP), 0, 14), bj = clamp(Math.floor((z - R0) / STEP), 0, 14);
   const t = nearestSidewalkT(bi, bj, x, z, R); const [px, pz] = sidewalkPoint(bi, bj, t, R);
-  const a = new Actor('ped', randomLook(pedSeed++), px, pz);
+  const pooled = PED_POOL.length ? PED_POOL.pop() : null; if (pooled) pedSeed++;
+  const a = new Actor('ped', pooled ? null : randomLook(pedSeed++), px, pz, pooled ? { h: pooled } : {});
   a.bi = bi; a.bj = bj; a.rect = R || null; a.st = t; a.dir = Math.random() < 0.5 ? 1 : -1; a.walkSp = 1.2 + Math.random() * 0.6;
   a.hp = 60; a.maxHp = 60;
   a.onHurt = (src, from) => { if (from) { a.state = 'flee'; a.stateT = 8; a.threat = from.pos ? { x: from.pos.x, z: from.pos.z } : null; } };
@@ -278,3 +283,5 @@ export function updateStatic(a, dt) {
   a.move(dt, 0, 0, 0, false);
   if (a.lookAtPlayer && G.player) { const d = Math.hypot(G.player.pos.x - a.pos.x, G.player.pos.z - a.pos.z); if (d < 14) a.face(G.player.pos.x, G.player.pos.z, dt, 4); a.anim.wave = d < 9 && d > 3; }
 }
+// built during the loading screen so the first minutes of play don't stutter
+export function prewarmPeds(n) { for (let k = 0; k < n && PED_POOL.length < 14; k++) PED_POOL.push(makeHuman(randomLook(pedSeed++), true)); }

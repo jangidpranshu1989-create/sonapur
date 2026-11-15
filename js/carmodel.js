@@ -5,9 +5,18 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // ------------------------------------------------------------------ materials
 const paintCache = new Map();
+let CHEAP = false;
 export function paintMat(hex) {
-  if (!paintCache.has(hex)) paintCache.set(hex, new THREE.MeshPhysicalMaterial({ color: hex, metalness: 0.45, roughness: 0.38, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.1 }));
+  if (!paintCache.has(hex)) paintCache.set(hex, CHEAP
+    ? new THREE.MeshStandardMaterial({ color: hex, metalness: 0.5, roughness: 0.26, envMapIntensity: 1.25 })
+    : new THREE.MeshPhysicalMaterial({ color: hex, metalness: 0.45, roughness: 0.38, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.1 }));
   return paintCache.get(hex);
+}
+// phones: clearcoat (2nd specular lobe) is the most expensive pixel in the game -> standard PBR lookalike
+export function setCheapMats(on) {
+  if (on === CHEAP) return; CHEAP = on; paintCache.clear();
+  CM.glass = on ? new THREE.MeshStandardMaterial({ color: '#0b1218', metalness: 0.3, roughness: 0.05, envMapIntensity: 1.8 })
+    : new THREE.MeshPhysicalMaterial({ color: '#0b1218', metalness: 0.1, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.8 });
 }
 export const CM = {
   glass: new THREE.MeshPhysicalMaterial({ color: '#0b1218', metalness: 0.1, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.8 }),
@@ -188,7 +197,11 @@ export function buildCar(type, s, color, LIGHT_MAT, TAIL_MAT, SIREN) {
     const r = new THREE.Mesh(RB(0.48, 0.12, 0.26, -0.27, 0.08, 0, 0.04), SIREN.red); const b = new THREE.Mesh(RB(0.48, 0.12, 0.26, 0.27, 0.08, 0, 0.04), SIREN.blue);
     siren.add(r, b); siren.add(new THREE.Mesh(RB(1.1, 0.08, 0.3, 0, 0, 0, 0.03), CM.trim)); siren.position.set(0, s.h + 0.04, -0.05 * s.len); body.add(siren);
   }
-  return { grp, body, wheels, siren, paints, glasses };
+  // LOD set: small parts hidden when the car is far away (saves ~12-18 draw calls per distant car)
+  const detail = [], DET = new Set([CM.chrome, CM.plate, CM.interior, CM.alloy, CM.trim]);
+  grp.traverse(o => { if (o.isMesh && !Array.isArray(o.material) && DET.has(o.material) && o.parent !== siren) detail.push(o); });
+  for (const w of wheels) for (const c of w.children) if (c.isGroup) detail.push(c);
+  return { grp, body, wheels, siren, paints, glasses, detail };
 }
 
 function buildRickshaw(s, color, body, add, paints, wheels, LIGHT_MAT, TAIL_MAT, grp) {
