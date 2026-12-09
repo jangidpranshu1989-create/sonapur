@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { makeHuman, animHuman, randomLook, LOOKS } from './human.js';
 import { G } from './state.js';
-import { groundAt, collideWorld, railClamp, rayWorld, isLand, WATER_Y, BOUNDS, rp, R0, STEP, HRW, district } from './city.js';
+import { groundAt, collideWorld, railClamp, rayWorld, isLand, WATER_Y, BOUNDS } from './city.js';
+import { NET, nearestSeg, projSeg, segsAt } from './delhi/net.js';
 import { clamp, angDiff } from './toon.js';
 
 export const WEAPONS = {
@@ -164,37 +165,51 @@ export function actorVsVehicles(a, dt) {
   }
 }
 
-// ---------------------------------------------------------------- peds
-export function sidewalkPoint(bi, bj, t, R) {
-  const x0 = R ? R.x0 + 2.2 : rp(bi) + HRW + 2.2, x1 = R ? R.x1 - 2.2 : rp(bi + 1) - HRW - 2.2, z0 = R ? R.z0 + 2.2 : rp(bj) + HRW + 2.2, z1 = R ? R.z1 - 2.2 : rp(bj + 1) - HRW - 2.2;
-  const W = x1 - x0, per = W * 4; t = ((t % per) + per) % per;
-  if (t < W) return [x0 + t, z0]; if (t < 2 * W) return [x1, z0 + (t - W)]; if (t < 3 * W) return [x1 - (t - 2 * W), z1]; return [x0, z1 - (t - 3 * W)];
+// ---------------------------------------------------------------- peds (walk the real footpaths beside OSM roads)
+const PQ = { t: 0, d: 0, px: 0, pz: 0, y: 0, s: -1, dist: 0 };
+const walkable = (s) => NET.WC[NET.SW[s]] >= 2 && NET.NE[NET.SA[s]] < 0.4 && NET.NE[NET.SB[s]] < 0.4 && !(NET.WF[NET.SW[s]] & 8);
+function footOff(s) { const w = NET.SW[s]; return NET.WHW[w] + (NET.WC[w] <= 4 ? 1.5 : 0.7); }
+// point on footpath of seg s at param t (0..1) on side ws (+1 left of SA->SB)
+function walkPos(s, t, ws, out) {
+  const a = NET.SA[s], b = NET.SB[s], L = NET.SL[s]; const dx = (NET.NX[b] - NET.NX[a]) / L, dz = (NET.NZ[b] - NET.NZ[a]) / L; const off = footOff(s) * ws;
+  out[0] = NET.NX[a] + (NET.NX[b] - NET.NX[a]) * t + dz * off; out[1] = NET.NZ[a] + (NET.NZ[b] - NET.NZ[a]) * t - dx * off; return out;
 }
-export function nearestSidewalkT(bi, bj, x, z, R) {
-  const x0 = R ? R.x0 + 2.2 : rp(bi) + HRW + 2.2, x1 = R ? R.x1 - 2.2 : rp(bi + 1) - HRW - 2.2, z0 = R ? R.z0 + 2.2 : rp(bj) + HRW + 2.2, z1 = R ? R.z1 - 2.2 : rp(bj + 1) - HRW - 2.2, W = x1 - x0;
-  const c = [[Math.abs(z - z0), clamp(x - x0, 0, W)], [Math.abs(x - x1), W + clamp(z - z0, 0, W)], [Math.abs(z - z1), 2 * W + clamp(x1 - x, 0, W)], [Math.abs(x - x0), 3 * W + clamp(z1 - z, 0, W)]];
-  c.sort((a, b) => a[0] - b[0]); return c[0][1];
+function snapPed(a, x, z) {
+  const s = nearestSeg(x, z, 80, walkable); a.seg = s; if (s < 0) return false;
+  projSeg(s, x, z, PQ); a.t = PQ.t; a.ws = PQ.d >= 0 ? 1 : -1; if (!a.dir) a.dir = Math.random() < 0.5 ? 1 : -1; return true;
 }
+const _w = [0, 0];
 let pedSeed = 1000;
-export function spawnPed(x, z, R) {
-  const bi = clamp(Math.floor((x - R0) / STEP), 0, 14), bj = clamp(Math.floor((z - R0) / STEP), 0, 14);
-  const t = nearestSidewalkT(bi, bj, x, z, R); const [px, pz] = sidewalkPoint(bi, bj, t, R);
+export function spawnPed(x, z) {
+  const tmp = {}; if (!NET.ready || !snapPed(tmp, x, z)) return null;
+  walkPos(tmp.seg, tmp.t, tmp.ws, _w); const px = _w[0], pz = _w[1];
   const pooled = PED_POOL.length ? PED_POOL.pop() : null; if (pooled) pedSeed++;
   const a = new Actor('ped', pooled ? null : randomLook(pedSeed++), px, pz, pooled ? { h: pooled } : {});
-  a.bi = bi; a.bj = bj; a.rect = R || null; a.st = t; a.dir = Math.random() < 0.5 ? 1 : -1; a.walkSp = 1.2 + Math.random() * 0.6;
+  a.seg = tmp.seg; a.t = tmp.t; a.ws = tmp.ws; a.dir = Math.random() < 0.5 ? 1 : -1; a.walkSp = 1.1 + Math.random() * 0.6;
   a.hp = 60; a.maxHp = 60;
   a.onHurt = (src, from) => { if (from) { a.state = 'flee'; a.stateT = 8; a.threat = from.pos ? { x: from.pos.x, z: from.pos.z } : null; } };
-  if (Math.random() < 0.12) { a.state = 'idle'; a.stateT = 5 + Math.random() * 10; }
+  if (Math.random() < 0.14) { a.state = 'idle'; a.stateT = 5 + Math.random() * 10; }
   return a;
+}
+function pedNextSeg(a) {
+  const node = a.dir > 0 ? NET.SB[a.seg] : NET.SA[a.seg]; const opts = [];
+  for (const s2 of segsAt(node)) if (s2 !== a.seg && walkable(s2)) opts.push(s2);
+  if (!opts.length) { a.dir = -a.dir; a.ws = -a.ws; return; } // dead end: turn round, cross to other footpath
+  const s2 = opts[(Math.random() * opts.length) | 0]; const fwd = NET.SA[s2] === node;
+  // keep to the same side relative to travel direction
+  const sideTravel = a.ws * a.dir; a.seg = s2; a.dir = fwd ? 1 : -1; a.t = fwd ? 0 : 1; a.ws = sideTravel * a.dir;
 }
 export function updatePed(a, dt) {
   if (a.dead) { a.anim.speed = 0; a.physics(dt); return; }
   a.stateT -= dt;
   if (a.state === 'walk') {
-    a.st += a.dir * a.walkSp * dt;
-    const [tx, tz] = sidewalkPoint(a.bi, a.bj, a.st + a.dir * 1.5, a.rect);
-    const dx = tx - a.pos.x, dz = tz - a.pos.z, d = Math.hypot(dx, dz) || 1;
-    a.move(dt, dx / d, dz / d, d > 3 ? a.walkSp * 2 : a.walkSp);
+    if (a.seg == null || a.seg < 0) { if (!snapPed(a, a.pos.x, a.pos.z)) { a.move(dt, 0, 0, 0); return; } }
+    const L = NET.SL[a.seg] || 1; a.t += a.dir * a.walkSp * dt / L;
+    if (a.t > 1 || a.t < 0) { a.t = clamp(a.t, 0, 1); pedNextSeg(a); }
+    const look = 1.6 / (NET.SL[a.seg] || 1); walkPos(a.seg, clamp(a.t + a.dir * look, 0, 1), a.ws, _w);
+    const dx = _w[0] - a.pos.x, dz = _w[1] - a.pos.z, d = Math.hypot(dx, dz) || 1;
+    a.move(dt, dx / d, dz / d, d > 3 ? a.walkSp * 1.8 : a.walkSp);
+    if (d > 25) snapPed(a, a.pos.x, a.pos.z);
     if (Math.random() < dt * 0.01) { a.state = 'idle'; a.stateT = 4 + Math.random() * 6; }
   } else if (a.state === 'idle') {
     a.move(dt, 0, 0, 0); a.anim.wave = false;
@@ -203,7 +218,7 @@ export function updatePed(a, dt) {
     const th = a.threat || G.player.pos;
     let dx = a.pos.x - th.x, dz = a.pos.z - th.z; const d = Math.hypot(dx, dz) || 1;
     a.move(dt, dx / d, dz / d, 6.0);
-    if (a.stateT < 0 || d > 70) { a.state = 'walk'; a.st = nearestSidewalkT(a.bi = clamp(Math.floor((a.pos.x - R0) / STEP), 0, 14), a.bj = clamp(Math.floor((a.pos.z - R0) / STEP), 0, 14), a.pos.x, a.pos.z); }
+    if (a.stateT < 0 || d > 70) { a.state = 'walk'; snapPed(a, a.pos.x, a.pos.z); }
   } else if (a.state === 'cower') {
     a.move(dt, 0, 0, 0); a.anim.cower = true; if (a.stateT < 0) { a.anim.cower = false; a.state = 'flee'; a.stateT = 6; }
   }

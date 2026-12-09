@@ -90,10 +90,10 @@ export const PlayerCtl = {
     if (v.driver === 'ai') {
       // carjack
       const rx = -Math.cos(v.heading), rz = Math.sin(v.heading);
-      const ped = spawnPed(v.pos.x - rx * 2.4, v.pos.z - rz * 2.4); ped.pos.set(v.pos.x - rx * 2.4, v.pos.y, v.pos.z - rz * 2.4);
-      ped.state = 'flee'; ped.stateT = 10; ped.threat = { x: v.pos.x, z: v.pos.z };
-      G.police.crime(v.type === 'police' ? 6 : 0.9, 'carjack'); G.stats.carsStolen++;
-      G.ui?.toast(v.type === 'police' ? 'Police ki gaadi chura li — pagal hai kya!' : 'Gaadi chheen li', 'warn');
+      const ped = spawnPed(v.pos.x - rx * 2.4, v.pos.z - rz * 2.4); if (ped) ped.pos.set(v.pos.x - rx * 2.4, v.pos.y, v.pos.z - rz * 2.4);
+      if (ped) { ped.state = 'flee'; ped.stateT = 10; ped.threat = { x: v.pos.x, z: v.pos.z }; }
+      G.police.crime(v.spec.cop ? 6 : 0.9, 'carjack'); G.stats.carsStolen++;
+      G.ui?.toast(v.spec.cop ? 'Police ki gaadi chura li — pagal hai kya!' : 'Gaadi chheen li', 'warn');
     } else if (v.parked) { if (!v.mission && !v.owned) { G.stats.carsStolen++; if (Math.random() < 0.3) G.police.crime(0.6, 'theft'); } }
     v.parked = false; v.driver = 'player'; v.ai = null; v.persistent = true; v.sirenOn = false;
     if (G.lastCar && G.lastCar !== v && !G.lastCar.mission) G.lastCar.persistent = false;

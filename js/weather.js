@@ -1,4 +1,4 @@
-// Real-time + dynamic weather: Open-Meteo live (Mumbai) seeds the state, then a
+// Real-time + dynamic weather: Open-Meteo live (Delhi) seeds the state, then a
 // stochastic front system drifts it. G.weather = { rain, wet, fog, wind, cloud, storm, label }.
 import * as THREE from 'three';
 import { G } from './state.js';
@@ -29,13 +29,13 @@ export const Weather = {
   state: W,
   async fetchLive() {
     try {
-      const u = 'https://api.open-meteo.com/v1/forecast?latitude=19.02&longitude=72.82&current=weather_code,precipitation,cloud_cover,wind_speed_10m,temperature_2m&timezone=Asia%2FKolkata';
+      const u = 'https://api.open-meteo.com/v1/forecast?latitude=28.61&longitude=77.23&current=weather_code,precipitation,cloud_cover,wind_speed_10m,temperature_2m&timezone=Asia%2FKolkata';
       const r = await fetch(u); if (!r.ok) throw new Error(r.status);
       const j = await r.json(); const c = j.current || {};
       const s = codeToState(c.weather_code, c.precipitation, c.cloud_cover, c.wind_speed_10m);
       W.live = { temp: c.temperature_2m, code: c.weather_code, at: Date.now() };
       if ((G.settings.weather || 'live') === 'live') { Object.assign(target, s); W.storm = s.storm; W.rain = s.rain * 0.8; W.cloud = s.cloud; W.fog = s.fog; W.wet = s.rain > 0.1 ? 0.8 : 0; }
-      G.ui?.toast(`Live mausam (Mumbai): ${Math.round(c.temperature_2m)}°C · ${LABEL()}`, 'ok');
+      G.ui?.toast(`Live mausam (Dilli): ${Math.round(c.temperature_2m)}°C · ${LABEL()}`, 'ok');
     } catch (e) { W.live = null; }
   },
   init() {

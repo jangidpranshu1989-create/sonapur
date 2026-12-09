@@ -30,13 +30,17 @@ export function randomLook(seed) {
   if (female) {
     if (r() < 0.45) { const s = pick(r, SAREES); return { g: 'f', skin, hair: 'Hair_Buns', hc: pick(r, HAIRS), top: 'saree', tc: s, pants: s, shoes: '#4a3020', bindi: r() < 0.6 }; }
     const kur = r() < 0.5;
-    return { g: 'f', skin, hair: pick(r, ['Hair_Long', 'Hair_Buns', 'Hair_Long']), hc: pick(r, HAIRS), top: kur ? 'kurta' : 'tee', tc: pick(r, kur ? SAREES : SHIRTS), pants: kur ? pick(r, ['#efe9dc', '#20242a', '#7a1430']) : pick(r, PANTS), shoes: pick(r, ['#1a1a1a', '#e8e6e2', '#4a3020']), long: kur, build: 0.95 + r() * 0.1 };
+    return { g: 'f', skin, hair: pick(r, ['Hair_Long', 'Hair_Buns', 'Hair_Long']), hc: pick(r, HAIRS), top: kur ? 'kurta' : 'tee', tc: pick(r, kur ? SAREES : SHIRTS), pants: kur ? pick(r, ['#efe9dc', '#20242a', '#7a1430']) : pick(r, PANTS), shoes: pick(r, ['#1a1a1a', '#e8e6e2', '#4a3020']), long: kur, build: 0.95 + r() * 0.1, dupatta: kur && r() < 0.7 ? pick(r, SAREES) : null, bindi: kur && r() < 0.4 };
   }
   const t = r();
   return {
     g: 'm', skin, hair: pick(r, ['Hair_SimpleParted', 'Hair_Buzzed', 'Hair_Buzzed', 'Hair_SimpleParted']), hc: pick(r, HAIRS), beard: r() < 0.55,
     top: t < 0.18 ? 'kurta' : t < 0.32 ? 'jacket' : t < 0.6 ? 'shirt' : 'tee', tc: pick(r, SHIRTS), inner: pick(r, SHIRTS), pants: pick(r, PANTS),
     shoes: pick(r, ['#1a1a1a', '#e8e6e2', '#4a3020', '#2a2a2a']), long: r() < 0.5, build: 0.93 + r() * 0.16,
+    // Delhi street mix: Sikh pagdi, Gandhi/skull topi, gamchha, lungi, dhoti-kurta uncles
+    hat: (() => { const h = r(); return h < 0.09 ? 'turban' : h < 0.14 ? 'topi' : h < 0.18 ? 'skullcap' : h < 0.21 ? 'cap' : null; })(),
+    hatC: pick(r, ['#e8a020', '#1f3f8a', '#c8202a', '#f2f2ee', '#2a2a2a', '#d86a90', '#2f6a3a']),
+    lungi: t < 0.18 && r() < 0.3, gamchha: r() < 0.08,
   };
 }
 
@@ -189,6 +193,17 @@ const skirtGeo = new THREE.CylinderGeometry(0.17, 0.3, 0.92, 18, 4, true);
 { const p = skirtGeo.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getX(i), p.getZ(i)); const w = 1 + Math.sin(a * 9) * 0.03 * (0.5 - p.getY(i)); p.setX(i, p.getX(i) * w); p.setZ(i, p.getZ(i) * w * 0.85); } skirtGeo.computeVertexNormals(); }
 const borderGeo = new THREE.CylinderGeometry(0.302, 0.302, 0.05, 18, 1, true).scale(1, 1, 0.85);
 const goldMat = new THREE.MeshStandardMaterial({ color: '#c99a2e', metalness: 0.9, roughness: 0.3 });
+// pagdi: stacked wraps, peaked front
+const turbanGeo = (() => { const g = new THREE.SphereGeometry(0.135, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), z = p.getZ(i); p.setY(i, y * 1.1 + (z > 0 ? z * 0.25 : 0) + Math.sin(Math.atan2(p.getX(i), z) * 2 + y * 40) * 0.006); p.setZ(i, z * 1.08); } g.computeVertexNormals(); return g.translate(0, -0.035, 0); })();
+const topiGeo = (() => { const s = new THREE.Shape(); s.moveTo(-0.11, 0); s.lineTo(0.11, 0); s.lineTo(0.08, 0.07); s.lineTo(0, 0.085); s.lineTo(-0.08, 0.07); s.closePath(); return new THREE.ExtrudeGeometry(s, { depth: 0.2, bevelEnabled: false }).translate(0, -0.03, -0.1).rotateY(Math.PI / 2); })();
+const capGeo = (() => { const a = new THREE.SphereGeometry(0.11, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2.2); const b = new THREE.CylinderGeometry(0.1, 0.1, 0.01, 12, 1, false, -Math.PI / 2, Math.PI).scale(1, 1, 1.2).translate(0, 0.0, 0.08); const m = mergeG([a, b]); return m.translate(0, -0.02, 0); })();
+const dupattaGeo = new THREE.TorusGeometry(0.17, 0.035, 6, 18, Math.PI * 1.15).rotateX(Math.PI / 2).rotateY(-Math.PI * 0.07).scale(1.1, 1, 0.8);
+const gamchhaGeo = new THREE.TorusGeometry(0.15, 0.03, 5, 14, Math.PI * 0.9).rotateX(Math.PI / 2).rotateY(Math.PI * 0.05).scale(1.1, 1, 0.85);
+const lungiGeo = new THREE.CylinderGeometry(0.19, 0.24, 0.72, 16, 2, true).scale(1, 1, 0.85).translate(0, -0.3, 0);
+function mergeG(list) { // tiny merge without BufferGeometryUtils (non-indexed)
+  const ps = [], ns = []; for (const g0 of list) { const g = g0.index ? g0.toNonIndexed() : g0; ps.push(...g.attributes.position.array); ns.push(...g.attributes.normal.array); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(ps, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(ns, 3)); return g;
+}
 
 // ------------------------------------------------------------------ build
 const _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _m = new THREE.Matrix4(), _e = new THREE.Euler();
@@ -225,6 +240,30 @@ export function makeHuman(look, lite = false) {
     const sk = new THREE.Mesh(skirtGeo, sm); sk.castShadow = !lite;
     const bd = new THREE.Mesh(borderGeo, goldMat); bd.position.y = -0.44; sk.add(bd);
     attachRigid(model, bones.pelvis, sk, new THREE.Vector3(0, 0.5, 0));
+  }
+  // headwear / dupatta / lungi (rigid, follow head / spine / pelvis)
+  model.updateMatrixWorld(true);
+  const hp = new THREE.Vector3(); if (bones.Head) bones.Head.getWorldPosition(hp);
+  if (L.hat && bones.Head) {
+    const hm = new THREE.MeshStandardMaterial({ color: L.hatC || '#e8a020', roughness: 0.85 }); let hat;
+    if (L.hat === 'turban') { hat = new THREE.Group(); const b = new THREE.Mesh(turbanGeo, hm); hat.add(b); const k = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6).translate(0, 0.07, 0.07), hm); hat.add(k); }
+    else if (L.hat === 'topi') hat = new THREE.Mesh(topiGeo, new THREE.MeshStandardMaterial({ color: '#f4f2ea', roughness: 0.9 }));
+    else if (L.hat === 'skullcap') hat = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2.4), new THREE.MeshStandardMaterial({ color: '#f4f2ea', roughness: 0.9 }));
+    else hat = new THREE.Mesh(capGeo, hm);
+    hat.traverse(o => { if (o.isMesh) o.castShadow = !lite; });
+    attachRigid(model, bones.Head, hat, new THREE.Vector3(hp.x, hp.y + (L.hat === 'turban' ? 0.1 : 0.12), hp.z - 0.01));
+  }
+  if (L.dupatta && bones.spine_03) {
+    const d = new THREE.Mesh(dupattaGeo, new THREE.MeshStandardMaterial({ color: L.dupatta, roughness: 0.8, side: THREE.DoubleSide, transparent: true, opacity: 0.92 }));
+    attachRigid(model, bones.spine_03, d, new THREE.Vector3(0, hp.y - 0.24, 0.0));
+  }
+  if (L.gamchha && bones.spine_03) {
+    const d = new THREE.Mesh(gamchhaGeo, new THREE.MeshStandardMaterial({ color: '#c8302a', roughness: 0.9 }));
+    attachRigid(model, bones.spine_03, d, new THREE.Vector3(0, hp.y - 0.2, 0));
+  }
+  if (L.lungi && bones.pelvis) {
+    const sm = new THREE.MeshStandardMaterial({ color: pick(Math.random, ['#2a6a4a', '#3a4a8a', '#f2f2ee', '#8a2a3a']), roughness: 0.8, side: THREE.DoubleSide });
+    const sk = new THREE.Mesh(lungiGeo, sm); sk.castShadow = !lite; attachRigid(model, bones.pelvis, sk, new THREE.Vector3(0, 0.62, 0));
   }
   if (L.chain) {
     const ch = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.006, 5, 20), goldMat);

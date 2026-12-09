@@ -1,17 +1,17 @@
 import { G } from './state.js';
-import { MAPI, POI, FOOD, gpsRoute, areaAt, DISTRICT_NAME } from './city.js';
-import { GRAPH } from './region.js';
+import { MAPI, POI, FOOD, gpsRoute, areaAt, DISTRICT_NAME, walkPt } from './city.js';
+import { NET, META } from './delhi/net.js';
 import { WEAPONS } from './actors.js';
 import { Input } from './input.js';
 import { Orient } from './orient.js';
 import { Vehicle } from './vehicle.js';
-import { nearestNode, rp } from './city.js';
+import { lanePt } from './city.js';
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => '₹' + Math.round(n).toLocaleString('en-IN');
 const pad = (n) => String(n).padStart(2, '0');
 export const PORTRAIT = { arjun: './assets/p_arjun.jpg', maa: './assets/p_maa.jpg', riya: './assets/p_riya.jpg', kabir: './assets/p_kabir.jpg', meera: './assets/p_meera.jpg', daggun: './assets/p_daggun.jpg', vikram: './assets/p_vikram.jpg' };
-export const CNAME = { arjun: 'Arjun Rathore', maa: 'Savitri Rathore (Maa)', riya: 'Riya Rathore', kabir: 'Kabir "Spanner" Khan', meera: 'Meera Iyer', daggun: 'Daggun Bhau', vikram: 'Inspector Vikram Rane', goon: 'Daggun ka Aadmi', radio: 'Radio Sonapur', phone: 'Phone' };
+export const CNAME = { arjun: 'Arjun Rathore', maa: 'Savitri Rathore (Maa)', riya: 'Riya Rathore', kabir: 'Kabir "Spanner" Khan', meera: 'Meera Iyer', daggun: 'Daggun Bhau', vikram: 'Inspector Vikram Rane', goon: 'Daggun ka Aadmi', radio: 'Radio Dilli', phone: 'Phone' };
 
 export const UI = {
   init() {
@@ -59,7 +59,7 @@ export const UI = {
   // ---------------------------------------------------------- overlays
   openMap() { if (G.mode !== 'play') return; this.overlay = 'mapview'; $('mapview').classList.remove('hidden'); G.paused = true; requestAnimationFrame(() => this.drawBig()); },
   openPhone() { if (G.mode !== 'play') return; this.overlay = 'phone'; $('phone').classList.remove('hidden'); G.paused = true; this.phoneHome(); G.audio?.ui('phone'); },
-  phoneHome() { $('phone-home').classList.remove('hidden'); $('phone-app').classList.add('hidden'); const hh = Math.floor(G.clock / 60) % 24, mm = Math.floor(G.clock % 60); $('phone-clock').textContent = `${pad(hh)}:${pad(mm)}`; $('phone-date').innerHTML = `${pad(hh)}:${pad(mm)}<small>Din ${G.day} · Sonapur</small>`; },
+  phoneHome() { $('phone-home').classList.remove('hidden'); $('phone-app').classList.add('hidden'); const hh = Math.floor(G.clock / 60) % 24, mm = Math.floor(G.clock % 60); $('phone-clock').textContent = `${pad(hh)}:${pad(mm)}`; $('phone-date').innerHTML = `${pad(hh)}:${pad(mm)}<small>Din ${G.day} · Dilli</small>`; },
   openApp(a) { G.audio?.ui(); if (a === 'map') { this.closeOverlay('phone'); this.openMap(); return; } if (a === 'online') { this.closeOverlay('phone'); G.net?.open(); return; } this.tab = a; $('phone-home').classList.add('hidden'); $('phone-app').classList.remove('hidden'); $('ph-apptitle').textContent = { contacts: 'Contacts', msgs: 'Messages', levels: 'Missions', jobs: 'Kaam', radio: 'Radio', stats: 'Arjun Rathore', settings: 'Settings', credits: 'Credits', places: 'Jagah — kahan kya hai', guide: 'Kaise khelein' }[a]; this.renderPhone(); },
   openShop(title, items) { this.overlay = 'shop'; $('shop-title').textContent = title; this.shopItems = items; $('shop').classList.remove('hidden'); G.paused = true; this.renderShop(); },
   closeOverlay(id) { $(id).classList.add('hidden'); this.overlay = null; G.paused = false; G.audio?.ui(); Input.endFrame(); },
@@ -86,7 +86,7 @@ export const UI = {
     const bondLabel = (v) => v >= 90 ? 'Jaan se pyaara' : v >= 70 ? 'Bahut kareeb' : v >= 50 ? 'Theek-thaak' : v >= 30 ? 'Naraaz' : v > 0 ? 'Doori' : 'Ajnabi';
     const stars = (n) => '★'.repeat(n) + `<i>${'★'.repeat(3 - n)}</i>`;
     if (T === 'contacts') {
-      const ppl = [['maa', 'Maa', 'Ghar ki jaan. Raat ka khaana saath khao.'], ['riya', 'Riya (behen)', 'Subah use college chhod do.'], ['kabir', 'Kabir (dost)', 'Call karo — garage se gaadi bhej dega.'], ['meera', 'Meera Iyer', G.flags.metMeera ? 'Sonapur Times. Shaam ko Sea Face.' : 'Abhi mile nahi.'], ['vikram', 'Inspector Vikram', G.missions.story.find(m => m.id === 'm4')?.done ? 'Rishwatkhor. Paisa do, police hatao.' : 'Police HQ.']];
+      const ppl = [['maa', 'Maa', 'Ghar ki jaan. Raat ka khaana saath khao.'], ['riya', 'Riya (behen)', 'Subah use college chhod do.'], ['kabir', 'Kabir (dost)', 'Call karo — garage se gaadi bhej dega.'], ['meera', 'Meera Iyer', G.flags.metMeera ? 'Dilli Times. Shaam ko India Gate.' : 'Abhi mile nahi.'], ['vikram', 'Inspector Vikram', G.missions.story.find(m => m.id === 'm4')?.done ? 'Rishwatkhor. Paisa do, police hatao.' : 'Police HQ.']];
       for (const [k, n, d] of ppl) {
         const v = G.bonds[k]; const can = k !== 'meera' || G.flags.metMeera;
         h += `<div class="card"><img src="${PORTRAIT[k]}" alt="" /><div class="cinfo"><b>${n}</b><small>${d}</small>${v != null ? `<div class="cb"><i style="width:${v}%"></i></div><small class="lvl">${bondLabel(v)} · ${Math.round(v)}/100</small>` : ''}</div>${can ? `<button class="mini-btn green" data-call="${k}">Call</button>` : ''}</div>`;
@@ -129,7 +129,7 @@ export const UI = {
       h += `<div class="set-row"><span>Steering</span>${seg('steer', [['buttons', 'Buttons'], ['tilt', 'Tilt phone']])}</div>`;
       h += `<div class="set-row"><span>Driving assist (ESC/TC)</span>${seg('assist', [[true, 'On'], [false, 'Off']])}</div>`;
       h += `<div class="set-row"><span>Car camera</span>${seg('cam', [[0, 'Chase'], [1, 'Paas'], [2, 'Bonnet']])}</div>`;
-      h += `<div class="set-row"><span>Mausam</span>${seg('weather', [['live', 'Live (Mumbai)'], ['dynamic', 'Badalta'], ['clear', 'Saaf'], ['rain', 'Barish'], ['storm', 'Toofan']])}</div>`;
+      h += `<div class="set-row"><span>Mausam</span>${seg('weather', [['live', 'Live (Dilli)'], ['dynamic', 'Badalta'], ['clear', 'Saaf'], ['rain', 'Barish'], ['storm', 'Toofan']])}</div>`;
       h += `<div class="set-row"><span>Music</span>${seg('music', [[true, 'On'], [false, 'Off']])}</div>`;
       h += `<div class="set-row"><span>Awaaz (SFX)</span>${seg('sfx', [[true, 'On'], [false, 'Off']])}</div>`;
       h += `<div class="set-row"><span>FPS dikhao</span>${seg('fps', [[true, 'On'], [false, 'Off']])}</div>`;
@@ -138,7 +138,7 @@ export const UI = {
       h += `<div class="set-row"><span>Gaadi phas gayi?</span><button class="mini-btn" data-unstick="1">Seedha karo</button></div>`;
       h += `<div class="sec-t">Save code</div><div class="log">Yeh code copy karke rakh lo. Agli baar paste karke "Load" dabao — progress wapas aa jayega.<textarea class="code" id="savecode" spellcheck="false"></textarea><div style="display:flex;gap:6px;margin-top:6px"><button class="mini-btn" data-save="1">Code banao</button><button class="mini-btn alt" data-load="1">Load karo</button></div></div>`;
     } else if (T === 'credits') {
-      h += `<div class="log credits"><b>SONAPUR — Kingpin Ki Kahani</b><p>Engine: three.js (MIT). Textures: ambientCG (CC0). Characters &amp; animations: Quaternius (CC0). Music: OpenGameArt CC0 tracks (Legends, Make Funk, Movement, Moving Forward, Tension in the Air, Unwind, Night of the Streets, Heavy Heist, Action, Chase, Theme).</p><p>Weapon SFX by q009 (CC-BY-SA 3.0, opengameart.org). Other SFX: CC0 (Kenney / OpenGameArt).</p><p>Kahani, kirdaar aur sheher kaalpanik hain.</p></div>`;
+      h += `<div class="log credits"><b>DILLI — Kingpin Ki Kahani</b><p>Engine: three.js (MIT). Textures: ambientCG (CC0). Characters &amp; animations: Quaternius (CC0). Music: OpenGameArt CC0 tracks (Legends, Make Funk, Movement, Moving Forward, Tension in the Air, Unwind, Night of the Streets, Heavy Heist, Action, Chase, Theme).</p><p>Weapon SFX by q009 (CC-BY-SA 3.0, opengameart.org). Other SFX: CC0 (Kenney / OpenGameArt).</p><p>Kahani, kirdaar aur sheher kaalpanik hain.</p></div>`;
     }
     body.innerHTML = h;
     body.querySelectorAll('[data-gps]').forEach(b => b.addEventListener('click', () => { const m = G.missions.story.find(x => x.id === b.dataset.gps); G.waypoint = { x: m.at.x, z: m.at.z }; this.toast('GPS laga diya: ' + m.title, 'ok'); this.closeOverlay('phone'); }));
@@ -163,7 +163,7 @@ export const UI = {
     const P = G.player; const lines = {
       maa: ['Beta, khaana time pe kha lena. Aur raat ko jaldi ghar aana.', 'Riya teri bahut tareef karti hai aajkal. Dhyaan rakh apna.', 'Tere Papa bhi aise hi phone karte the… bina wajah. Achha laga.'],
       riya: ['Bhaiya! Exam hai kal, dua karna.', 'Mere college ke bahar ek ajeeb gaadi khadi rehti hai… shayad kuch nahi.', 'Bhaiya Maa ke liye saree le aana na is Sunday.'],
-      meera: ['Daggun ke log mere ghar ke bahar the kal. Main theek hoon. Tum dhyaan rakho.', 'Ledger ki ek aur entry decode ki — port pe kuch bada ho raha hai.', 'Sea Face pe chai? Shaam ko free hoon.'],
+      meera: ['Daggun ke log mere ghar ke bahar the kal. Main theek hoon. Tum dhyaan rakho.', 'Ledger ki ek aur entry decode ki — port pe kuch bada ho raha hai.', 'India Gate pe chai? Shaam ko free hoon.'],
     };
     this.callT = this.callT || {};
     const key = who + G.day + Math.floor(G.clock / 120);
@@ -171,9 +171,8 @@ export const UI = {
       if (this.callT.kabir && G.time - this.callT.kabir < 90) { this.toast('Kabir: "Bhai abhi toh bheji thi! Thoda ruk."', 'call'); return; }
       if (P.vehicle) { this.toast('Kabir: "Gaadi mein hi toh hai tu!"', 'call'); return; }
       this.callT.kabir = G.time;
-      const [ni, nj] = nearestNode(P.pos.x, P.pos.z); const i = Math.max(0, Math.min(14, ni));
-      const x = rp(i) + 24, z = rp(nj) + 3.1;
-      const v = new Vehicle(G.missions.story[5]?.done ? 'sports' : 'sedan', x, z, Math.PI / 2, '#20242a'); v.parked = true; v.owned = true; v.persistent = true;
+      const LP = lanePt(P.pos.x + 20, P.pos.z, { kerb: true, maxCls: 6 }); const x = LP.x, z = LP.z;
+      const v = new Vehicle(G.missions.story[5]?.done ? 'sports' : 'suv_scorpio', x, z, LP.heading, '#20242a'); v.parked = true; v.owned = true; v.persistent = true;
       G.waypoint = { x, z }; this.toast('Kabir: "Gaadi bhej di — GPS pe dekh. Khaali haath wapas mat lana!"', 'call'); this.msg('kabir', 'Gaadi tere paas khadi hai. Tank full.'); return;
     }
     if (who === 'vikram') {
@@ -310,7 +309,8 @@ export const UI = {
   blips() {
     const out = [];
     for (const k of ['home', 'hospital', 'police', 'gunshop', 'garage']) { const p = POI[k]; out.push({ x: p.x, z: p.z, c: p.color, s: 4, icon: { home: 'H', hospital: '+', police: 'P', gunshop: 'G', garage: 'K' }[k] }); }
-    for (const f of FOOD) out.push({ x: f.x, z: f.z, c: '#c9ff5c', s: 2.5 });
+    { const P0 = G.player, q = P0 && (P0.vehicle ? P0.vehicle.pos : P0.pos); // only nearby dhabas (OSM has ~2700); snap them onto the footpath on first sight
+      if (q) for (const f of FOOD) { if (Math.abs(f.x - q.x) > 1200 || Math.abs(f.z - q.z) > 1200) continue; if (!f._s) { const w = walkPt(f.x, f.z); f.x = w.x; f.z = w.z; f._s = 1; } out.push({ x: f.x, z: f.z, c: '#c9ff5c', s: 2.5, cat: 'food' }); } }
     for (const b of G.missions.blips()) out.push(b);
     if (G.venues) for (const b of G.venues.blips()) out.push(b);
     if (G.net) for (const b of G.net.blips()) out.push(b);
@@ -330,7 +330,7 @@ export const UI = {
     const c = this.mmc, W = this.mm.width, H = this.mm.height, P = G.player; const pp = P.vehicle ? P.vehicle.pos : P.pos;
     const zoom = P.vehicle ? 0.62 + Math.min(0.3, Math.abs(P.vehicle.speed) / 110) : 0.95;
     const sc = zoom / MAPI.s, cx = W / 2, cy = H * 0.64;
-    c.save(); c.fillStyle = '#3b5566'; c.fillRect(0, 0, W, H);
+    c.save(); c.fillStyle = '#343842'; c.fillRect(0, 0, W, H);
     c.translate(cx, cy); c.rotate(G.camYaw + Math.PI); c.scale(sc, sc);
     c.translate(-(pp.x - MAPI.x0) * MAPI.s, -(pp.z - MAPI.z0) * MAPI.s);
     const X = (x) => (x - MAPI.x0) * MAPI.s, Z = (z) => (z - MAPI.z0) * MAPI.s;
@@ -339,6 +339,7 @@ export const UI = {
       const sx = Math.max(0, Math.floor(px - rr)), sy = Math.max(0, Math.floor(pz - rr)), ex = Math.min(mi.width, Math.ceil(px + rr)), ey = Math.min(mi.height, Math.ceil(pz + rr));
       if (ex > sx && ey > sy) c.drawImage(mi, sx, sy, ex - sx, ey - sy, sx, sy, ex - sx, ey - sy);
     }
+    if (NET.ready) drawRoads(c, X, Z, pp.x - 340, pp.z - 340, pp.x + 340, pp.z + 340, 1 / zoom, 8);
     const rt = this.route();
     if (rt) { c.strokeStyle = rt.color; c.lineWidth = 6 / sc; c.lineJoin = 'round'; c.lineCap = 'round'; c.beginPath(); c.moveTo(X(pp.x), Z(pp.z)); for (const p of rt.pts.slice(1)) c.lineTo(X(p[0]), Z(p[1])); c.stroke(); }
     const R = Math.min(cx, cy, H - cy) / sc * 0.95;
@@ -347,7 +348,7 @@ export const UI = {
       if (d > R * 1.25) { if (!b.edge) continue; bx = X(pp.x) + dx / d * R; bz = Z(pp.z) + dz / d * R; }
       c.fillStyle = b.c; c.strokeStyle = '#000'; c.lineWidth = 2 / sc; c.beginPath(); c.arc(bx, bz, (b.s || 4) * 1.5 / sc, 0, 7); c.fill(); c.stroke();
     }
-    for (const v of G.vehicles) if (v.type === 'police' && v.sirenOn) { c.fillStyle = (G.time * 4 | 0) % 2 ? '#ff2040' : '#2a6bff'; c.beginPath(); c.arc(X(v.pos.x), Z(v.pos.z), 5 / sc, 0, 7); c.fill(); }
+    for (const v of G.vehicles) if (v.spec.siren && v.sirenOn) { c.fillStyle = (G.time * 4 | 0) % 2 ? '#ff2040' : '#2a6bff'; c.beginPath(); c.arc(X(v.pos.x), Z(v.pos.z), 5 / sc, 0, 7); c.fill(); }
     for (const a of G.actors) if (!a.dead && (a.hostile && a.kind !== 'cop' ? a.alerted || a.kind === 'boss' : a.kind === 'cop' && G.wanted > 0)) { c.fillStyle = a.kind === 'cop' ? '#5aa0ff' : '#e5403a'; c.beginPath(); c.arc(X(a.pos.x), Z(a.pos.z), 3.5 / sc, 0, 7); c.fill(); }
     if (G.waypoint) { c.fillStyle = '#c77dff'; c.beginPath(); c.arc(X(G.waypoint.x), Z(G.waypoint.z), 5 / sc, 0, 7); c.fill(); }
     c.restore();
@@ -366,9 +367,10 @@ export const UI = {
     this.mapC.x = wx + (this.mapC.x - wx) * r; this.mapC.z = wz + (this.mapC.z - wz) * r; this.mapZ = nz; this.drawBig();
   },
   mapLabels() {
-    if (this._labels) return this._labels; const acc = {};
-    for (let x = MAPI.x0 + 30; x < MAPI.x0 + MAPI.w; x += 50) for (let z = MAPI.z0 + 30; z < MAPI.z0 + MAPI.h; z += 50) { const a = areaAt(x, z); if (!a || a === 'sea' || a === 'belt' || a === 'countryside') continue; const o = acc[a] || (acc[a] = { x: 0, z: 0, n: 0 }); o.x += x; o.z += z; o.n++; }
-    this._labels = Object.entries(acc).filter(([, o]) => o.n > 3).map(([k, o]) => ({ name: DISTRICT_NAME[k] || k, x: o.x / o.n, z: o.z / o.n, big: o.n > 60 }));
+    if (this._labels) return this._labels;
+    const big = new Set(['suburb', 'town', 'quarter']);
+    this._labels = (META.places || []).filter(p => p[3] !== 'hamlet' && p[3] !== 'locality').map(p => ({ name: p[0], x: p[1], z: p[2], big: big.has(p[3]) }));
+    for (const [, t, x, z] of META.landmarks) this._labels.push({ name: t, x, z: z + 40, big: false, lm: true });
     return this._labels;
   },
   drawBig() {
@@ -381,21 +383,13 @@ export const UI = {
     if (Z <= 1.001) { this.mapC.x = MAPI.x0 + aw / 2; this.mapC.z = MAPI.z0 + ah / 2; }
     const x0 = this.mapC.x - vw / 2, z0 = this.mapC.z - vh / 2;
     this.bigView = { x0, z0, w: vw, h: vh };
-    c.fillStyle = '#1d4e7a'; c.fillRect(0, 0, cv.width, cv.height);
+    c.fillStyle = '#343842'; c.fillRect(0, 0, cv.width, cv.height);
     c.save(); c.scale(k, k); c.translate(-x0, -z0);
     c.imageSmoothingEnabled = true;
     if (this.mapImg) c.drawImage(this.mapImg, MAPI.x0, MAPI.z0, MAPI.w, MAPI.h);
     const px = 1 / k; // one screen pixel in world units
     // crisp vector roads when zoomed in
-    if (Z > 2.2 && GRAPH.edges.length) {
-      const col = { exp: '#ffc94a', ring: '#ffe08a', byp: '#ffe08a', city: '#f2f2ee', svc: '#d8d8d0', town: '#f6efe2' };
-      for (const pass of [0, 1]) for (const e of GRAPH.edges) {
-        const A = GRAPH.nodes[e.a], B = GRAPH.nodes[e.b]; if (Math.max(A.x, B.x) < x0 - 50 || Math.min(A.x, B.x) > x0 + vw + 50 || Math.max(A.z, B.z) < z0 - 50 || Math.min(A.z, B.z) > z0 + vh + 50) continue;
-        const w = (e.hw || 6) * 2; c.lineCap = 'round'; c.lineJoin = 'round';
-        c.strokeStyle = pass ? (e.elev ? '#ff9d3a' : col[e.kind] || '#eee') : 'rgba(20,16,30,.55)'; c.lineWidth = pass ? Math.max(w, 2.5 * px) : Math.max(w, 2.5 * px) + 3 * px;
-        c.beginPath(); c.moveTo(A.x, A.z); c.lineTo(B.x, B.z); c.stroke();
-      }
-    }
+    if (Z > 2.5 && NET.ready) { const id = (x) => x; drawRoads(c, id, id, x0, z0, x0 + vw, z0 + vh, px, Z > 9 ? 8 : Z > 5 ? 5 : 3); }
     const rt = this.route();
     if (rt) { c.strokeStyle = rt.color; c.lineWidth = Math.max(7, 5 * px); c.lineJoin = 'round'; c.lineCap = 'round'; c.beginPath(); rt.pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.stroke(); }
     // district labels
@@ -419,9 +413,32 @@ export const UI = {
     c.translate(pp.x, pp.z); c.rotate(-P.heading + Math.PI); c.fillStyle = '#fff'; c.strokeStyle = '#140c26'; c.lineWidth = 3 * S; c.beginPath(); c.moveTo(0, -15 * S); c.lineTo(10 * S, 11 * S); c.lineTo(0, 6 * S); c.lineTo(-10 * S, 11 * S); c.closePath(); c.fill(); c.stroke();
     c.restore();
     // scale bar
-    const m = [50, 100, 250, 500, 1000, 2000].find(v => v * k / dpr > 70) || 2000; const bw = m * k;
+    const m = [50, 100, 250, 500, 1000, 2000, 5000, 10000].find(v => v * k / dpr > 70) || 10000; const bw = m * k;
     c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(12 * dpr, cv.height - 30 * dpr, bw + 16 * dpr, 20 * dpr); c.fillStyle = '#fff'; c.fillRect(20 * dpr, cv.height - 16 * dpr, bw, 3 * dpr);
     c.font = `600 ${11 * dpr}px Rajdhani, sans-serif`; c.textAlign = 'left'; c.fillText(m >= 1000 ? m / 1000 + ' km' : m + ' m', 22 * dpr, cv.height - 22 * dpr);
   },
 };
 export { fmt };
+
+// vector OSM roads for the minimap / zoomed big map (only classes <= maxCls; widths in world metres)
+const RC = ['#ffc94a', '#ffd970', '#f4f1ea', '#ecebe4', '#e2e0d8', '#cfcdc4', '#bdbbb2', '#b0aea6'];
+function drawRoads(c, X, Z, x0, z0, x1, z1, px, maxCls) {
+  const { GW, GH, off, items } = NET.grid; const CELL = (META.x1 - META.x0) / GW;
+  const cx0 = Math.max(0, Math.floor((x0 - META.x0) / CELL)), cx1 = Math.min(GW - 1, Math.floor((x1 - META.x0) / CELL));
+  const cz0 = Math.max(0, Math.floor((z0 - META.z0) / CELL)), cz1 = Math.min(GH - 1, Math.floor((z1 - META.z0) / CELL));
+  if ((cx1 - cx0 + 1) * (cz1 - cz0 + 1) > 2500) return;
+  const buckets = []; for (let k = 0; k < 8; k++) buckets.push([]);
+  const seen = new Set();
+  for (let cz = cz0; cz <= cz1; cz++) for (let cx = cx0; cx <= cx1; cx++) { const cc = cz * GW + cx; for (let k = off[cc]; k < off[cc + 1]; k++) { const s = items[k]; if (seen.has(s)) continue; seen.add(s); const cl = NET.WC[NET.SW[s]]; if (cl <= maxCls && cl < 8) buckets[cl].push(s); } }
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  for (const pass of [0, 1]) for (let cl = 7; cl >= 0; cl--) {
+    const L = buckets[cl]; if (!L.length) continue;
+    const w = Math.max(NET.WHW[NET.SW[L[0]]] * 2, (cl <= 1 ? 3 : cl <= 3 ? 2.2 : 1.4) * px);
+    c.strokeStyle = pass ? RC[cl] : 'rgba(20,16,30,.5)'; c.lineWidth = (pass ? w : w + 2 * px) * (X(1) - X(0));
+    c.beginPath(); for (const s of L) { const a = NET.SA[s], b = NET.SB[s]; c.moveTo(X(NET.NX[a]), Z(NET.NZ[a])); c.lineTo(X(NET.NX[b]), Z(NET.NZ[b])); } c.stroke();
+  }
+  // flyovers on top in orange
+  c.strokeStyle = '#ff9d3a'; c.beginPath(); let any = false;
+  for (let cl = 0; cl <= Math.min(4, maxCls); cl++) for (const s of buckets[cl]) { const a = NET.SA[s], b = NET.SB[s]; if (NET.NE[a] > 2 && NET.NE[b] > 2) { any = true; c.moveTo(X(NET.NX[a]), Z(NET.NZ[a])); c.lineTo(X(NET.NX[b]), Z(NET.NZ[b])); } }
+  if (any) { c.lineWidth = 8 * (X(1) - X(0)); c.stroke(); }
+}

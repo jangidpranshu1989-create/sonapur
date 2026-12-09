@@ -28,3 +28,19 @@ Original prompt: Mobile ke liye GTA 5 jaisa (copy nahi) full 3D open-world crime
 - Realistic on-foot gait (analog speeds, momentum, pivot slowdown).
 - Real online multiplayer (net.js): Trystero WebRTC rooms, max 10, public lobby, invite code/link, friends, chat, PvP, host time/weather sync. Verified with two headless browsers.
 - Native Android (Capacitor 7): android/, immersive landscape, haptics, autosave, native preset, offline three.js; GitHub Actions builds the APK.
+
+## v4 (Dec 2026): Dilli / Indian GTA
+- User asked: turn Sonapur into an "Indian GTA" in real Delhi from OpenStreetMap, with:
+  - real landmarks and architecture;
+  - 100+ Indian vehicles, Indian NPCs, stalls and petrol pumps;
+  - BeamNG-like car physics;
+  - all the city facility types.
+- OSM preprocessor (tools/delhi/) → assets/delhi (road net, rails, 914 tiles, POIs, places, landmarks, zones.png).
+- js/delhi/* streams tiles, builds facades/props/landmarks/colliders. js/city.js is a compatibility shim over it.
+- catalog.js has 133 vehicles. New carmodel builders: two-wheelers, e-rick, truck, tempo, tractor. Riders, plates, dents and per-wheel suspension added.
+- traffic.js: lane-following RoadDriver on the OSM graph, A* routes, kerb parking. Peds walk footpaths.
+- Missions, venues, places, gangs and races were moved to real Delhi locations, and all text was renamed Sonapur → Dilli.
+- Headless test (?q=low, SwiftShader):
+  - The game loads with no JS errors.
+  - Tiles stream; India Gate, CP, Chandni Chowk, Red Fort, Qutub and Dhaula Kuan render.
+  - Driving works; the big map and minimap draw OSM roads.

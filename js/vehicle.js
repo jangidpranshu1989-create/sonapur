@@ -5,19 +5,11 @@ import { G } from './state.js';
 import { stepPhys } from './carphys.js';
 import { groundAt, collideWorld, railClamp, surf, isLand, WATER_Y, BOUNDS } from './city.js';
 
-export const SPECS = {
-  sedan: { len: 4.5, wid: 1.9, h: 1.45, max: 40, acc: 13, grip: 7, steer: 1.9, hp: 100, colors: ['#e63946', '#f1faee', '#457b9d', '#2a9d8f', '#8d99ae', '#f4a261', '#3a3a4a', '#b5179e'], name: 'Sedan' },
-  taxi: { len: 4.2, wid: 1.8, h: 1.5, max: 34, acc: 11, grip: 7, steer: 2.0, hp: 90, colors: ['#ffd60a'], name: 'Kaali-Peeli Taxi' },
-  sports: { len: 4.5, wid: 1.95, h: 1.15, max: 56, acc: 20, grip: 8.5, steer: 2.1, hp: 110, colors: ['#ff3d7f', '#2de2c8', '#ffb02e', '#7b2ff7', '#f8f8f8'], name: 'Raftaar GT' },
-  police: { len: 4.8, wid: 2.0, h: 1.75, max: 47, acc: 16, grip: 7.5, steer: 1.95, hp: 140, colors: ['#f4f6ff'], name: 'Police SUV' },
-  van: { len: 5.2, wid: 2.1, h: 2.3, max: 33, acc: 10, grip: 6, steer: 1.6, hp: 150, colors: ['#1c1a24', '#e9e6ef', '#5b8e7d'], name: 'Van' },
-  rickshaw: { len: 2.9, wid: 1.4, h: 1.95, max: 24, acc: 9, grip: 6.5, steer: 2.5, hp: 60, colors: ['#ffd60a'], name: 'Auto Rickshaw' },
-  suv: { len: 4.8, wid: 1.98, h: 1.78, max: 50, acc: 14, grip: 7.2, steer: 1.9, hp: 140, colors: ['#111316', '#f2f2f2', '#6b7078', '#3a4a5e', '#7a1e22'], name: 'Thar SUV' },
-  super: { len: 4.6, wid: 2.02, h: 1.1, max: 90, acc: 26, grip: 9, steer: 2.15, hp: 110, colors: ['#ff6a00', '#c7f000', '#0a0a0c', '#e8e8ea', '#1243ff'], name: 'Vayu GT Supercar' },
-  army: { len: 4.9, wid: 2.05, h: 2.0, max: 38, acc: 12, grip: 7, steer: 1.7, hp: 260, colors: ['#4b5320'], name: 'Army Jeep' },
-  bus: { len: 11, wid: 2.6, h: 3.3, max: 26, acc: 6, grip: 5, steer: 1.2, hp: 220, colors: ['#d62828'], name: 'BEST Bus' },
-};
-export const TRAFFIC_MIX = ['sedan', 'sedan', 'sedan', 'taxi', 'taxi', 'rickshaw', 'rickshaw', 'van', 'sports', 'bus'];
+import { CATALOG, pickTraffic as pickT, copCar } from './catalog.js';
+export const SPECS = CATALOG;
+export const TRAFFIC_MIX = ['hatch_swift', 'hatch_alto', 'sedan_dzire', 'suv_creta', 'rickshaw', 'bike_splendor', 'scooter_activa', 'muv_innova', 'bus', 'truck'];
+export const pickTraffic = pickT;
+export { copCar };
 
 export const LIGHT_MAT = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 1.36, 1.2) });
 export const TAIL_MAT = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 0.06, 0.04) });
@@ -62,7 +54,7 @@ export class Vehicle {
     this.hp = s.hp; this.maxHp = s.hp; this.dead = false; this.burn = 0; this.fireT = 0;
     this.driver = null; // 'player' | 'ai' | null
     this.ai = null; this.pitch = 0; this.roll = 0; this.vy = 0;
-    this.r = s.wid * 0.55; this.half = s.len / 2 - this.r * 0.7;
+    this.r = Math.max(0.5, s.wid * 0.55); this.half = Math.max(0, s.len / 2 - this.r * 0.7); this.two = s.base === 'bike' || s.base === 'scooter'; this.lean = 0; this.rider = m.rider; if (this.rider) this.rider.visible = false;
     this.sink = 0; this.honk = 0; this.lightsOn = false; this.mission = null; this.persistent = false;
     this.mesh.rotation.order = 'YXZ';
     this.mesh.rotation.y = heading;
@@ -128,8 +120,22 @@ export class Vehicle {
     }
     if (railClamp(this.pos, this.pos.y)) { this.speed *= 0.985; this.lat *= 0.3; }
     this.pos.x = clamp(this.pos.x, BOUNDS.x0, BOUNDS.x1); this.pos.z = clamp(this.pos.z, BOUNDS.z0, BOUNDS.z1);
-    if (impact > 9) { this.damage((impact - 8) * 1.6); G.fx?.sparks(this.pos.x + fx * this.spec.len / 2, this.pos.y + 0.6, this.pos.z + fz * this.spec.len / 2); G.audio?.crash(impact); if (this.driver === 'player') G.shake = Math.min(1, impact / 30); }
-    this.mesh.rotation.set(this.pitch, this.heading, this.roll);
+    if (impact > 9) { this.dent(this.pos.x + fx * this.spec.len / 2 * Math.sign(this.speed || 1), this.pos.z + fz * this.spec.len / 2 * Math.sign(this.speed || 1), impact); this.damage((impact - 8) * 1.6); G.fx?.sparks(this.pos.x + fx * this.spec.len / 2, this.pos.y + 0.6, this.pos.z + fz * this.spec.len / 2); G.audio?.crash(impact); if (this.driver === 'player') G.shake = Math.min(1, impact / 30); }
+    if (this.two) { // motorcycles lean into turns (centripetal: tan(lean) = v*yawRate/g)
+      const want = this.driver ? clamp(Math.atan(this.speed * this.yawRate / 9.81), -0.75, 0.75) : 0; this.lean += (want - this.lean) * Math.min(1, dt * 7);
+      this.mesh.rotation.set(this.pitch, this.heading, this.lean); if (this.rider) this.rider.visible = !!this.driver && !this.dead;
+    } else { this.mesh.rotation.set(this.pitch, this.heading, this.roll); if (this.rider) this.rider.visible = !!this.driver && !this.dead; }
+    // per-wheel suspension: each wheel follows its own ground (kerbs, footpaths, deck joints); body averages them
+    if ((this.distToCam || 0) < 40 && !this.two && this.wheels.length >= 4) {
+      const ch = Math.cos(this.heading), sh = Math.sin(this.heading); let rl = 0, n = 0;
+      for (const w of this.wheels) {
+        const wx = this.pos.x + w.position.x * ch + w.position.z * sh, wz = this.pos.z - w.position.x * sh + w.position.z * ch;
+        const gw = groundAt(wx, wz, this.pos.y + 0.4); const r0 = w.userData.r || 0.34;
+        const off = gw > -10 ? clamp(gw - this.pos.y, -0.18, 0.22) : -0.1; const cur = w.userData.susp || 0; const nv = cur + (off - cur) * Math.min(1, dt * 18);
+        w.userData.susp = nv; w.position.y = r0 + nv; rl += nv * Math.sign(w.position.x); n++;
+      }
+      this.suspRoll = n ? rl / n : 0;
+    }
     // wheels
     const spin = this.speed * dt / 0.36;
     for (const w of this.wheels) { w.children[0].rotation.x += spin; w.children[1].rotation.x += spin; w.rotation.y = w.userData.front ? this.steer * -0.45 : 0; }
@@ -141,7 +147,7 @@ export class Vehicle {
     const acc = dt > 0 ? (this.speed - this.lastSpeed) / dt : 0; this.lastSpeed = this.speed;
     this.bodyPitch += (clamp((this.ph ? this.ph.ax * 0.006 : acc * 0.004), -0.05, 0.05) - this.bodyPitch) * Math.min(1, dt * 7);
     this.bodyRoll += (clamp(this.ph ? this.ph.ay * 0.0075 * (this.ph.p.cg / 0.55) : this.yawRate * this.speed * 0.0045, -0.07, 0.07) - this.bodyRoll) * Math.min(1, dt * 6);
-    if (this.body && (this.distToCam || 0) < 80) this.body.rotation.set(-this.bodyPitch, 0, this.bodyRoll);
+    if (this.body && (this.distToCam || 0) < 80) this.body.rotation.set(-this.bodyPitch, 0, this.two ? 0 : this.bodyRoll - (this.suspRoll || 0) * 0.5);
     // skid marks + tyre smoke
     const sliding = this.ph ? ((this.slip > 0.14 && Math.abs(this.speed) > 4) || (this.ph.spin > 0.05 && Math.abs(this.speed) > 0.5) || (this.braking && !this.ph.abs && Math.abs(this.speed) > 6 && this.ph.st !== undefined && false)) : Math.abs(this.lat) > 2.2 || (this.braking && Math.abs(this.speed) > 9) || (this.driver === 'player' && acc > 11 && this.speed < 12 && this.speed > 1);
     if (sliding && this.pos.y > -2 && (this.distToCam || 0) < 90) {
@@ -157,7 +163,24 @@ export class Vehicle {
   }
   damage(d, src) {
     if (this.dead) return; this.hp -= d;
-    if (src === 'player' && this.type === 'police' && G.police) G.police.crime(1.2, 'cop-car');
+    if (src === 'player' && this.spec.cop && G.police) G.police.crime(1.2, 'cop-car');
+  }
+  // soft-body-ish damage: push body vertices inward around the impact point (per-vehicle geometry copy)
+  dent(wx, wz, force) {
+    if (!this.paints || (this.distToCam || 0) > 60 || force < 6) return;
+    const ch = Math.cos(this.heading), sh = Math.sin(this.heading); const dx = wx - this.pos.x, dz = wz - this.pos.z;
+    const lx = dx * ch - dz * sh, lz = dx * sh + dz * ch; // world -> body local
+    const amt = Math.min(0.28, (force - 5) * 0.012), R = 0.55 + Math.min(0.6, force * 0.02);
+    for (const m of this.paints) {
+      if (!m.geometry || !m.geometry.attributes.position) continue;
+      if (!m.userData.own) { m.geometry = m.geometry.clone(); m.userData.own = true; }
+      const P = m.geometry.attributes.position; const a = P.array; let ch2 = false;
+      for (let i = 0; i < a.length; i += 3) { const ex = a[i] - lx, ez = a[i + 2] - lz; const d = Math.hypot(ex, ez); if (d > R) continue; const f = (1 - d / R) ** 2 * amt; a[i] -= Math.sign(a[i]) * f * 0.6 * Math.min(1, Math.abs(lx) / (this.spec.wid / 2)); a[i + 2] -= Math.sign(a[i + 2]) * f * Math.min(1, Math.abs(lz) / (this.spec.len / 2)); a[i + 1] -= f * 0.25; ch2 = true; }
+      if (ch2) { P.needsUpdate = true; m.geometry.computeVertexNormals(); }
+    }
+    if (this.model) this.model.dented = true;
+    // loose parts: knock a wheel's alignment / pop the siren off on big hits
+    if (force > 22 && this.wheels.length) { const w = this.wheels[(Math.random() * this.wheels.length) | 0]; w.rotation.z = (Math.random() - 0.5) * 0.25; this.bent = (this.bent || 0) + 0.02; }
   }
   kill(silent = false) {
     if (this.dead) return; this.dead = true; this.hp = 0; this.speed *= 0.3;
@@ -174,7 +197,7 @@ export class Vehicle {
   remove() {
     G.scene.remove(this.mesh);
     const i = G.vehicles.indexOf(this); if (i >= 0) G.vehicles.splice(i, 1);
-    if (this.model && !this.dead && !this.removed) {
+    if (this.model && !this.dead && !this.removed && !this.model.dented) {
       this.setLod(false);
       if (!POOL.has(this.type)) POOL.set(this.type, []);
       const arr = POOL.get(this.type); if (arr.length < 4) arr.push(this.model);
@@ -204,7 +227,7 @@ export function vehicleCollisions(dt) {
           const va = a.speed * (afx * nx + afz * nz), vb = b.speed * (bfx * nx + bfz * nz); const rel = va - vb;
           if (rel > 0) {
             a.speed -= rel * 0.6 * ta * Math.sign(a.speed || 1) * Math.abs(afx * nx + afz * nz); b.speed += rel * 0.5 * tb * Math.sign(b.speed || 1) * (bfx * nx + bfz * nz);
-            if (rel > 8) { a.damage(rel * 0.9 * ta, b.driver === 'player' ? 'player' : null); b.damage(rel * 0.9 * tb, a.driver === 'player' ? 'player' : null); G.audio?.crash(rel); G.fx?.sparks((ax + bx) / 2, a.pos.y + 0.7, (az + bz) / 2); if (a.driver === 'player' || b.driver === 'player') { G.shake = Math.min(1, rel / 25); if (G.police) { const other = a.driver === 'player' ? b : a; if (other.type === 'police') G.police.crime(1, 'ram-cop'); } } }
+            if (rel > 8) { const ix = (ax + bx) / 2, iz = (az + bz) / 2; a.dent(ix, iz, rel * 1.4 * ta + 4); b.dent(ix, iz, rel * 1.4 * tb + 4); a.damage(rel * 0.9 * ta, b.driver === 'player' ? 'player' : null); b.damage(rel * 0.9 * tb, a.driver === 'player' ? 'player' : null); G.audio?.crash(rel); G.fx?.sparks((ax + bx) / 2, a.pos.y + 0.7, (az + bz) / 2); if (a.driver === 'player' || b.driver === 'player') { G.shake = Math.min(1, rel / 25); if (G.police) { const other = a.driver === 'player' ? b : a; if (other.spec.cop) G.police.crime(1, 'ram-cop'); } } }
             if (a.ai) a.ai.bumped = 1.5; if (b.ai) b.ai.bumped = 1.5;
           }
         }

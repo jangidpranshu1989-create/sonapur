@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { G, QUALITY } from './state.js';
 import { Store } from './store.js';
-import { buildCity, MAT, POI, rayWorld, METRO, WATER_Y, COAST, groundAt, ISLAND, rp } from './city.js';
+import { buildCity, MAT, POI, rayWorld, WATER_Y, groundAt, walkPt } from './city.js';
+import { updateWorld } from './delhi/world.js';
+import { NET } from './delhi/net.js';
 import { toon, OUTLINE, canvasTex, clamp, lerp, angDiff, B } from './toon.js';
 import { vehicleCollisions, Vehicle, LIGHT_MAT, TAIL_MAT, prewarmCars } from './vehicle.js';
 import { setCheapMats } from './carmodel.js';
@@ -9,7 +11,9 @@ import { initRender, resizeRender, dayNight, updateRender, renderFrame, addLampG
 import { loadHumanAssets } from './human.js';
 import { Actor, updateFighter, updateFriend, updateStatic, actorVsVehicles, prewarmPeds } from './actors.js';
 import { Traffic, Police, spawnCop } from './traffic.js';
-import { JAIL_GATE } from './world.js';
+import { snapVenues } from './venues.js';
+// Tihar Jail main gate, Jail Road (snapped to the footpath after the net loads)
+let JAIL_GATE = { x: -12070, z: -1500 };
 import { FX } from './fx.js';
 import { Audio } from './audio.js';
 import { Input } from './input.js';
@@ -74,37 +78,50 @@ addEventListener('orientationchange', () => setTimeout(resize, 120));
 
 // ------------------------------------------------------------------ sky, light, water (photoreal)
 initRender(renderer, scene, camera);
-const water = R.water; water.position.y = WATER_Y;
+// Delhi is inland: the old sea plane becomes a dusty ground under-plate (the Yamuna is drawn by the tiles)
+const water = R.water; water.material = new THREE.MeshStandardMaterial({ color: '#7d7466', roughness: 1 }); water.position.y = -0.6; water.receiveShadow = false;
 
-// distant hazy mountains
-function backdrop() {
-  const mat = new THREE.MeshStandardMaterial({ color: '#5d6a62', roughness: 1, flatShading: true });
-  for (let k = 0; k < 26; k++) {
-    const a = k / 26 * Math.PI * 2, d = 3300 + (k % 3) * 160; const h = 160 + ((k * 37) % 7) * 40;
-    const g = new THREE.ConeGeometry(380 + (k % 4) * 60, h * 1.5, 9, 4); const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y < h / 2 - 1) { const n = Math.sin(p.getX(i) * 0.05 + k) * Math.cos(p.getZ(i) * 0.04) * 22; p.setX(i, p.getX(i) + n); p.setZ(i, p.getZ(i) - n * 0.7); } }
-    g.computeVertexNormals();
-    const m = new THREE.Mesh(g, mat); m.position.set(Math.cos(a) * d + 1150, h / 2 - 20, Math.sin(a) * d + 700); if (m.position.x < -1200) continue; scene.add(m);
-  }
-}
-
-// metro train
-function makeTrain() {
+// Delhi Metro trains running on the real OSM metro alignments near the player
+function makeTrain(colour = '#b0123a') {
   const g = new THREE.Group();
   const body = new THREE.MeshPhysicalMaterial({ color: '#d9dde2', metalness: 0.7, roughness: 0.32, clearcoat: 0.6 });
-  const stripe = new THREE.MeshStandardMaterial({ color: '#b0123a', roughness: 0.4 });
+  const stripe = new THREE.MeshStandardMaterial({ color: colour, roughness: 0.4 });
   const glass = new THREE.MeshPhysicalMaterial({ color: '#101820', metalness: 0.2, roughness: 0.05, envMapIntensity: 1.5 });
   const dark = new THREE.MeshStandardMaterial({ color: '#202226', roughness: 0.8 });
-  for (let k = 0; k < 4; k++) {
-    const car = new THREE.Group(); car.position.z = k * 19;
-    const b = new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.4, 18), body); b.position.y = 2.2; b.castShadow = true; car.add(b);
-    const r = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 18, 16, 1, false, -Math.PI / 2, Math.PI).rotateX(Math.PI / 2).scale(1, 0.18, 1), body); r.position.y = 3.9; car.add(r);
-    const s = new THREE.Mesh(new THREE.BoxGeometry(3.24, 0.35, 18.02), stripe); s.position.y = 1.15; car.add(s);
-    const w = new THREE.Mesh(new THREE.BoxGeometry(3.26, 1.0, 15.6), glass); w.position.y = 2.75; car.add(w);
-    const u = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.7, 16), dark); u.position.y = 0.35; car.add(u);
-    g.add(car);
+  g.userData.cars = [];
+  for (let k = 0; k < 6; k++) {
+    const car = new THREE.Group();
+    const b = new THREE.Mesh(new THREE.BoxGeometry(3.0, 3.3, 20.5), body); b.position.y = 2.2; b.castShadow = true; car.add(b);
+    const s = new THREE.Mesh(new THREE.BoxGeometry(3.04, 0.35, 20.52), stripe); s.position.y = 1.2; car.add(s);
+    const w = new THREE.Mesh(new THREE.BoxGeometry(3.06, 1.0, 18), glass); w.position.y = 2.75; car.add(w);
+    const u = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.7, 18), dark); u.position.y = 0.35; car.add(u);
+    g.add(car); g.userData.cars.push(car);
   }
-  g.position.set(METRO.x, METRO.y + 0.2, -900); scene.add(g); return g;
+  scene.add(g); return g;
+}
+const METRO_T = [];
+function lineAt(L, d) { // position + heading at arc length d along a rail polyline
+  const P = L.pts; if (!L.cum) { L.cum = new Float32Array(L.n); for (let i = 1; i < L.n; i++) L.cum[i] = L.cum[i - 1] + Math.hypot(P[i * 3] - P[i * 3 - 3], P[i * 3 + 2] - P[i * 3 - 1]); }
+  d = Math.max(0, Math.min(L.cum[L.n - 1] - 0.01, d)); let lo = 0, hi = L.n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (L.cum[m] <= d) lo = m; else hi = m; }
+  const t = (d - L.cum[lo]) / Math.max(0.01, L.cum[hi] - L.cum[lo]);
+  const x = P[lo * 3] + (P[hi * 3] - P[lo * 3]) * t, y = P[lo * 3 + 1] + (P[hi * 3 + 1] - P[lo * 3 + 1]) * t, z = P[lo * 3 + 2] + (P[hi * 3 + 2] - P[lo * 3 + 2]) * t;
+  return [x, y, z, Math.atan2(P[hi * 3] - P[lo * 3], P[hi * 3 + 2] - P[lo * 3 + 2])];
+}
+let metroT = 0;
+function updateMetro(dt, px, pz) {
+  metroT -= dt;
+  if (metroT <= 0 && NET.rails) { metroT = 3;
+    // keep one train on each of the two nearest metro lines (lines with a colour tag)
+    const near = NET.rails.filter(L => L.kind === 1 && !L.tunnel && L.n > 3 && (L.bb[2] - L.bb[0]) + (L.bb[3] - L.bb[1]) > 600 && px > L.bb[0] - 900 && px < L.bb[2] + 900 && pz > L.bb[1] - 900 && pz < L.bb[3] + 900).slice(0, 2);
+    for (const T of METRO_T) if (!near.includes(T.L)) { scene.remove(T.g); T.dead = true; }
+    for (let i = METRO_T.length - 1; i >= 0; i--) if (METRO_T[i].dead) METRO_T.splice(i, 1);
+    for (const L of near) if (!METRO_T.some(T => T.L === L)) { lineAt(L, 0); METRO_T.push({ L, g: makeTrain(L.colour), d: Math.random() * L.cum[L.n - 1], dir: Math.random() < 0.5 ? 1 : -1, wait: 0 }); }
+  }
+  for (const T of METRO_T) {
+    const len = T.L.cum[T.L.n - 1];
+    if (T.wait > 0) { T.wait -= dt; } else { T.d += T.dir * dt * 22; if (T.d > len - 70 || T.d < 70) { T.dir *= -1; T.wait = 12; T.d = Math.max(70, Math.min(len - 70, T.d)); } }
+    T.g.userData.cars.forEach((car, k) => { const [x, y, z, h] = lineAt(T.L, T.d - T.dir * k * 21); car.position.set(x, y + 0.25, z); car.rotation.y = h; });
+  }
 }
 
 const headlight = new THREE.SpotLight('#fff2c8', 0, 70, 0.55, 0.5, 1.2); scene.add(headlight); scene.add(headlight.target);
@@ -223,7 +240,7 @@ const Game = {
     for (const a of [...G.actors]) if (a.kind === 'cop') a.remove();
     G.hunger = Math.max(G.hunger, 40);
     G.mode = 'play'; fade.classList.remove('on');
-    UI.toast(`Central Jail se riha — Din ${G.day}. ${surrendered ? 'Surrender se saza kam hui.' : ''}`, 'ok');
+    UI.toast(`Tihar Jail se riha — Din ${G.day}. ${surrendered ? 'Surrender se saza kam hui.' : ''}`, 'ok');
   },
   async respawn(kind) {
     if (kind === 'busted') { const P = G.player; G.mode = 'dead'; G.slowT = 1.2; P.anim.handsUp = true; P.anim.kneel = true; Missions.fail('Pakde gaye'); Audio.cuffs?.(); UI.banner('PAKDA GAYA', 'Police ne daboch liya', '', true, 2.2); await new Promise(r => setTimeout(r, 2200)); return this.jail(false); }
@@ -232,7 +249,7 @@ const Game = {
     Missions.fail(kind === 'busted' ? 'Pakde gaye' : 'Arjun khallas ho gaya');
     $('death-t').textContent = kind === 'busted' ? 'PAKDA GAYA' : 'KHALLAS';
     const fee = kind === 'busted' ? Math.min(G.money, 1500) : Math.min(G.money, 1000);
-    $('death-s').textContent = kind === 'busted' ? `Police ne ${'₹' + fee.toLocaleString('en-IN')} ki rishwat li. Goliyan zabt.` : `Jeevan Hospital ka bill: ${'₹' + fee.toLocaleString('en-IN')}`;
+    $('death-s').textContent = kind === 'busted' ? `Police ne ${'₹' + fee.toLocaleString('en-IN')} ki rishwat li. Goliyan zabt.` : `AIIMS ka bill: ${'₹' + fee.toLocaleString('en-IN')}`;
     $('death').classList.remove('hidden'); document.body.classList.add(kind === 'busted' ? 'busted' : 'wasted');
     Audio.ui('fail');
     await new Promise(r => setTimeout(r, 3200));
@@ -279,7 +296,7 @@ function setupShadows() {
 resize();
 
 // ------------------------------------------------------------------ start flow
-let train = null, built = false;
+let built = false;
 async function build() {
   $('title').classList.add('hidden'); $('loading').classList.remove('hidden');
   const fill = $('load-fill'), msg = $('load-msg');
@@ -289,10 +306,11 @@ async function build() {
   setupShadows(); setCheapMats(!!G.q.cheapMats);
   progress(0.05, 'Sadkein bichha rahe hain…');
   await new Promise(r => setTimeout(r, 30));
-  const res = buildCity(scene, progress);
+  const res = await buildCity(scene, progress);
+  snapVenues(); { const j = walkPt(JAIL_GATE.x, JAIL_GATE.z); JAIL_GATE = { x: j.x, z: j.z }; }
   UI.setMapImage(res.mapCanvas);
   progress(0.9, 'Logon ko jaga rahe hain…'); await new Promise(r => setTimeout(r, 30));
-  backdrop(); train = makeTrain(); FX.init(scene); Weather.init(); Venues.init(); G.life = Life; if (res.glows) addLampGlows(res.glows);
+  FX.init(scene); Weather.init(); Venues.init(); G.life = Life; if (res.glows) addLampGlows(res.glows);
   progress(0.9, 'Kirdaar taiyaar ho rahe hain…');
   await loadHumanAssets((p) => progress(0.9 + p * 0.08));
   prewarmPeds(G.q.tier === 'lite' ? 8 : 12); prewarmCars([['police', 2], ['taxi', 2], ['rickshaw', 2], ['sedan', 2], ['suv', 1], ['van', 1]]);
@@ -314,7 +332,7 @@ async function build() {
   }
   if (startMode === 'story') Missions.start(Missions.story[0]);
   else {
-    G.money = Math.max(G.money, 50000); G.ui?.banner('FREE ROAM', 'Sonapur Pradesh aapka hai', 'Koi mission zaroori nahi — naukri, dukaan, gym, property, business, gang ya rally. Mission jab chaho map ke ! se shuru karo.', false, 5);
+    G.money = Math.max(G.money, 50000); G.ui?.banner('FREE ROAM', 'Dilli NCR aapka hai', 'Koi mission zaroori nahi — naukri, dukaan, gym, property, business, gang ya rally. Mission jab chaho map ke ! se shuru karo.', false, 5);
     if (startMode === 'online') setTimeout(() => Net.open(), 600);
   }
 }
@@ -369,7 +387,7 @@ function step(dt) {
   pf('vcoll', () => vehicleCollisions(dt));
   for (const v of G.vehicles) { v.distToCam = Math.hypot(v.pos.x - cx, v.pos.z - cz); v.mesh.visible = v.distToCam < G.q.fogFar * 0.75; if (v.mesh.visible && v.setLod) v.setLod(v.distToCam > (G.q.lodDist || 120) && v !== P.vehicle); }
   pf('cull', () => cullTick());
-  if (train) { train.position.z += dt * 22; if (train.position.z > 820) train.position.z = -900; }
+  pf('world', () => updateWorld(dt, { position: P.vehicle ? P.vehicle.pos : P.pos })); pf('metro', () => updateMetro(dt, camera.position.x, camera.position.z));
   pf('fx', () => FX.update(dt)); pf('missions', () => Missions.update(dt)); pf('life', () => Life.update(dt)); pf('ui', () => UI.update(dt)); pf('audio', () => Audio.update(dt));
   updateCamera(dt);
   pf('daynight', () => dayNightTick());

@@ -30,7 +30,7 @@ const CHAT = {
   },
   meera: {
     lo: ['Main kaam pe hoon, Arjun. Baad mein baat karte hain.'],
-    mid: ['Sonapur ki khabrein do tarah ki hoti hain — jo chhapti hain, aur jo sach hoti hain.', 'Tum gunda nahi lagte. Gunde itna sunte nahi.'],
+    mid: ['Dilli ki khabrein do tarah ki hoti hain — jo chhapti hain, aur jo sach hoti hain.', 'Tum gunda nahi lagte. Gunde itna sunte nahi.'],
     hi: ['Kabhi socha hai yeh sab khatam hone ke baad kya karoge? …Main bhi.', 'Samandar ki awaaz mein sheher ka shor kho jaata hai. Achha lagta hai na?'],
   },
 };
@@ -65,7 +65,7 @@ export const Life = {
     if (!story && G.mode === 'play') {
       if (hh === 20 && !this.called.maa && G.flags.dinnerDay !== G.day && G.missions.storyIdx > 0) { this.called.maa = true; G.ui.toast('Maa ka call: "Arjun, khaana ban gaya hai. Ghar aa ja."', 'call'); }
       if (hh === 7 && !this.called.riya && G.missions.storyIdx > 0) { this.called.riya = true; G.ui.toast('Riya ka msg: "Bhaiya college chhod doge? 🙏"'.replace(' 🙏', ''), 'call'); }
-      if (hh === 18 && !this.called.meera && G.flags.metMeera) { this.called.meera = true; G.ui.toast('Meera ka msg: "Sea Face pe chai? 7 baje."', 'call'); }
+      if (hh === 18 && !this.called.meera && G.flags.metMeera) { this.called.meera = true; G.ui.toast('Meera ka msg: "India Gate pe chai? 7 baje."', 'call'); }
       if (hh === 13 && !this.called.kabir && G.missions.story[1].done) { this.called.kabir = true; G.ui.toast('Kabir: "Bhai garage aa, race lagate hain!"', 'call'); }
     }
     // hunger
@@ -125,10 +125,10 @@ export const Life = {
   },
   async college() {
     G.flags.riyaHome = false; this.npcs.riya?.remove(); this.npcs.riya = null;
-    const fake = { id: 'college', title: 'Riya ko College Chhodo', blurb: 'St. Xavier tak pahunchao — 10 baje se pehle!', async run(c) {
+    const fake = { id: 'college', title: 'Riya ko College Chhodo', blurb: 'North Campus tak pahunchao — 10 baje se pehle!', async run(c) {
       const r = c.spawn(new Actor('friend', 'riya', G.player.pos.x + 1.5, G.player.pos.z, { hp: 150 })); r.friendly = true;
       c.failIf(() => r.dead, 'Riya ko chot lag gayi');
-      await c.goto(POI.college.x, POI.college.z - 8, 'Riya ko St. Xavier College pahunchao', { radius: 10 });
+      await c.goto(POI.college.x, POI.college.z - 8, 'Riya ko DU North Campus pahunchao', { radius: 10 });
       await c.until(() => !G.player.vehicle);
       await c.say('riya', G.bonds.riya > 70 ? 'Thank you bhaiya! Sab dost pooch rahe the "yeh cool banda kaun hai". Bye!' : 'Thanks bhaiya. Shaam ko jaldi aana.');
       G.flags.collegeDay = G.day; G.flags.riyaHome = undefined; G.bonds.riya = Math.min(100, G.bonds.riya + 7); this.talked.riya = true;
@@ -140,7 +140,7 @@ export const Life = {
   async date() {
     await G.game.fadeTo(async () => { G.clock += 60; });
     const b = G.bonds.meera;
-    await this.talk(b > 70 ? [['meera', 'Pata hai, jab tum aas paas hote ho, mujhe darr nahi lagta. Ajeeb hai na? Sonapur mein.'], ['arjun', 'Ajeeb nahi. Shayad pehli baar kuch sahi ho raha hai.']] : [['meera', 'Bhutta aur cutting chai — Sonapur ki asli date. Tum bhi kya khaas ho, Rathore.'], ['arjun', 'Agli baar main bill bharunga. Vaada.']]);
+    await this.talk(b > 70 ? [['meera', 'Pata hai, jab tum aas paas hote ho, mujhe darr nahi lagta. Ajeeb hai na? Dilli mein.'], ['arjun', 'Ajeeb nahi. Shayad pehli baar kuch sahi ho raha hai.']] : [['meera', 'Bhutta aur cutting chai — Dilli ki asli date. Tum bhi kya khaas ho, Rathore.'], ['arjun', 'Agli baar main bill bharunga. Vaada.']]);
     G.flags.dateDay = G.day; this.talked.meera = true; this.bond('meera', 10); G.hunger = Math.min(100, G.hunger + 30);
   },
   repair() {

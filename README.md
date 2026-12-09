@@ -1,18 +1,61 @@
-# Sonapur Pradesh — open-world crime action (Web + Android APK)
+# Dilli — Kingpin Ki Kahani (Indian open-world crime game, Web + Android APK)
 
-Mobile-first, landscape, open-world action game built with Three.js (WebGL 2).
-Original setting: Sonapur city plus the Sonapur Pradesh region (Rajgarh, Kesar Nagar,
-Cantonment, Central Jail, NH-48 expressway, ring road, bypass, flyovers, sea face).
+Mobile-first, landscape, open-world action game built with Three.js (WebGL 2), set in a
+**real-scale Delhi built from OpenStreetMap data** (about 32 km × 29 km, origin at India Gate).
 
-## Features (v3)
+## Features (v4: Delhi)
 
-- **Driving:** Pacejka tyre model, per-vehicle physics (sedan, taxi, sports, super, SUV, van, bus, police, army jeep, rickshaw), ABS/TC/ESC, wet-road grip, gearbox and rpm engine audio, throttle/brake pedals, steering buttons or phone tilt, chase/near/bonnet cameras.
-- **World:** multi-city region with expressway, four-lane roads, three flyovers, highway interchanges, a Worli-style sea face, jail and army cantonment. Traffic follows the region road graph.
-- **Police and army:** wanted levels 1–5, pursuit AI on the road graph, roadblocks at 4★, army jeeps and rifle-armed soldiers at 5★. Surrender (hands behind head, kneel, cuffs, cinematic camera), or get busted → Central Jail sentence, fine and lost weapons.
-- **Weather:** live Mumbai weather from Open-Meteo, dynamic fronts, rain, storms, lightning, wet roads and fog.
-- **Free roam life:** gun shop (pistol, SMG, shotgun, rifle), clothes, gym, food, movies, dating and relationships (Club Neon), property and safehouses, car dealer business, security agency bodyguards on monthly salary, job centre (delivery, guard, mechanic, office career Intern → CEO, with attendance and pay cuts), bank, politics (party, rallies, election → MLA), mafia (crew, turf, hafta), rival gangs, street races and rallies.
-- **Map:** pan, pinch/scroll zoom (1×–14×), vector roads, district labels, category filters, tap-to-set waypoint, GPS route.
-- **Online multiplayer:** real-time rooms for up to 10 players, public room list, invite code and link, friends list, chat, PvP, host-synced time and weather.
+- **Real Delhi map:** about 295k OSM road segments with real names, classes, lane counts and one-ways.
+  NH-48, Ring Road, Outer Ring Road, DND, elevated flyovers and bridges keep their real heights.
+  The Yamuna, Ridge forest, parks, the airport, metro and railway lines are included, plus about 900 streamed 1 km tiles
+  with real building footprints and OSM heights.
+- **Indian architecture:** zone-aware procedural facades for each kind of area:
+  - Old Delhi havelis with jharokhas and dense shop fronts;
+  - Lutyens bungalows;
+  - DDA colonies and builder floors with balconies, water tanks and dish antennas;
+  - group-housing towers, slum/JJ clusters, urban villages, industrial sheds, malls and glass offices.
+- **Landmarks at their real positions:** India Gate, Rashtrapati Bhavan, North/South Block, Sansad, Red Fort,
+  Jama Masjid, Qutub Minar, Lotus Temple, Akshardham, Humayun's Tomb, Signature Bridge, Bangla Sahib,
+  Birla Mandir, Jantar Mantar, Connaught Place, Jhandewalan Hanuman, New Delhi Railway Station, ISBT Kashmere Gate,
+  IGI T3, AIIMS, ISKCON, Purana Qila, Lodhi Garden, JLN Stadium, Safdarjung Tomb, Kalkaji, Chhatarpur, Raj Ghat,
+  Dhaula Kuan and Select Citywalk.
+- **Every OSM POI category** gets a signboard or building: malls, cinemas, railway and metro stations, bus terminals,
+  the airport, hospitals, police and fire stations, schools and colleges, hotels and restaurants (about 2,700 dhabas
+  and eateries), petrol pumps (with canopies), garages, temples and parks, banks and markets.
+- **Street life:** roadside thelas and stalls, chai tapris, cows, utility poles, DTC bus shelters, ad hoardings and metro viaducts with
+  running metro trains in the line colours.
+  - NPCs walk the OSM footpaths.
+  - NPC clothing includes kurta, saree/dupatta, lungi, gamchha, turban, topi and cap.
+- **133 Indian vehicles** in 18 families, all with fictional brands:
+  - hatchbacks, sedans, kaali-peeli taxis, SUVs, MUVs, vans, sports and supercars;
+  - autos, e-rickshaws, bikes and scooters (with riders), DTC/cluster/school buses;
+  - trucks (Horn OK Please), tempos, tractors with trolleys;
+  - police, army, ambulance and fire vehicles.
+
+  Vehicles have DL number plates (yellow commercial, green EV), per-model mass/power/top speed,
+  per-wheel suspension and body-panel dent deformation.
+- **Traffic:** left-hand traffic on the real lanes, speed by road class, A* routing for GPS/police/missions.
+- **Driving:** Pacejka tyre model, ABS/TC/ESC, wet-road grip, gearbox and rpm engine audio.
+- **Story, police, weather, life-sim, races, multiplayer:** carried over from v3 and re-anchored to Delhi:
+  - Tihar jail;
+  - Delhi Police HQ;
+  - AIIMS;
+  - Karol Bagh garage;
+  - Lajpat Nagar home;
+  - Daggun's farmhouse in Sainik Farms;
+  - Ring Road, NH-48 and Grand Rally races;
+  - gangs in Okhla, Azadpur, Mahipalpur, Chandni Chowk and Sainik Farms;
+  - live Delhi weather.
+
+## Rebuilding the Delhi data
+
+```bash
+osmium extract -b 77.02,28.49,77.34,28.74 northern-zone-latest.osm.pbf -o delhi.pbf
+python3 tools/delhi/build_delhi.py delhi.pbf assets/delhi   # roads.bin, rails.bin, meta.json, t/*.bin
+python3 tools/delhi/zone_png.py assets/delhi                 # zones.png (map land-use layer)
+```
+
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the ODbL.
 
 ## Multiplayer architecture
 
@@ -54,6 +97,10 @@ to the `latest` release. It is also available as a workflow artifact.
 
 ## Honest limits
 
-This is a WebGL game, not a Unity or Unreal title, so visuals and city density are tuned for phones.
+- This is a WebGL game that runs on phones, not a Unity/Unreal title. Graphics are good PBR, but not GTA V level.
+  Car physics is a tuned rigid-body/tyre model with visual dents. It is not BeamNG-style soft-body.
+- Buildings are procedural, built from real OSM footprints and heights. Only the listed landmarks are hand-modelled.
+  Interiors are not modelled.
+- All vehicle, fuel and ad brands are fictional look-alikes.
 Multiplayer is peer-to-peer. It syncs players, cars, combat, chat, time and weather, but each player's
 traffic, peds and missions run locally.
