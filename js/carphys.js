@@ -2,6 +2,7 @@
 // automatic gearbox with torque curve, ABS brakes, handbrake drift, aero drag + downforce, assists.
 import { clamp } from './toon.js';
 import { G } from './state.js';
+import { PHYS_BASE, powerFor } from './catalog.js';
 
 // per-type drivetrain data
 export const PHYS = {
@@ -17,10 +18,14 @@ export const PHYS = {
   army:     { mass: 3200, kw: 200, vmax: 38, drive: 'A', red: 4200, gears: [4.2, 2.5, 1.6, 1.1, 0.82], fd: 4.5, cg: 1.0, df: 0.0, mu: 1.0, brake: 0.9 },
 };
 const g = 9.81, RW = 0.33;
+const BASE_DIM = { hatch: 6.5, sedan: 7.7, taxi: 7.2, suv: 8.3, muv: 7.8, police: 8.5, sports: 8.6, super: 9.2, van: 7.3, army: 8.7, truck: 23.7, tempo: 6.4, tractor: 6.5, erick: 2.8, rickshaw: 3.6, bus: 31 };
 const pac = (a, B, C) => Math.sin(C * Math.atan(B * a)); // normalised lateral force
 
 export function initPhys(v) {
-  const p = PHYS[v.type] || PHYS.sedan; const s = v.spec;
+  const s = v.spec; const fam = PHYS[v.type] || PHYS[s.base] || PHYS_BASE[s.base] || PHYS.sedan;
+  // derive per-model power/mass from the family + this vehicle's size and top speed
+  const p = { ...fam }; if (!PHYS[v.type]) { const ref = PHYS[s.base] ? PHYS[s.base] : null; p.vmax = s.vmaxP || fam.vmax || 40; p.kw = ref ? ref.kw * Math.pow(p.vmax / ref.vmax, 2.4) : powerFor(s); p.mass = fam.mass * (s.base === 'bike' || s.base === 'scooter' ? 1 : (s.len * s.wid) / ((BASE_DIM[s.base] || 8))); }
+  if (s.base === 'bike' || s.base === 'scooter') { p.cg = 0.35; p.mu *= 1.05; }
   const L = s.len * 0.6, a = L * (p.drive === 'R' ? 0.48 : 0.45), b = L - a;
   const omegaPk = p.red * 0.85 * Math.PI / 30;
   v.ph = {

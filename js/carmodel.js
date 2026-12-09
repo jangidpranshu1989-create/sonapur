@@ -55,6 +55,8 @@ const PROF = {
   van: { yb: [[-1, 0.42], [-0.95, 0.34], [0.92, 0.34], [1, 0.42]], belt: [[-1, 1.15], [0.7, 1.15], [0.9, 1.05], [1, 0.9]], wf: [[-1, 0.97], [0.85, 1], [1, 0.92]], gh: [-0.99, -0.98, 0.6, 0.8], roofW: 0.94, n: 8 },
 };
 PROF.suv = { ...PROF.police }; PROF.army = { ...PROF.police, belt: [[-1, 1.05], [-0.94, 1.1], [0.5, 1.1], [0.85, 1.05], [1, 0.9]], n: 6 };
+PROF.hatch = { yb: [[-1, 0.44], [-0.9, 0.32], [0.86, 0.32], [1, 0.42]], belt: [[-1, 0.9], [-0.92, 0.94], [0.4, 0.9], [0.82, 0.8], [1, 0.64]], wf: [[-1, 0.9], [-0.9, 0.98], [0.7, 1], [0.93, 0.92], [1, 0.8]], gh: [-0.93, -0.84, 0.18, 0.5], roofW: 0.8, n: 5 };
+PROF.muv = { yb: [[-1, 0.48], [-0.93, 0.38], [0.9, 0.38], [1, 0.48]], belt: [[-1, 0.98], [-0.94, 1.02], [0.45, 1.0], [0.82, 0.9], [1, 0.74]], wf: [[-1, 0.93], [-0.94, 0.99], [0.82, 1], [1, 0.9]], gh: [-0.95, -0.9, 0.3, 0.52], roofW: 0.86, n: 6 };
 PROF.super = { ...PROF.sports, yb: [[-1, 0.34], [-0.9, 0.2], [0.88, 0.2], [1, 0.26]], belt: [[-1, 0.66], [-0.85, 0.72], [-0.4, 0.74], [0.3, 0.66], [0.8, 0.56], [1, 0.42]] };
 
 function loftLower(L, W, P, S = 26, K = 18) {
@@ -136,9 +138,10 @@ function makeWheel(r, w, side, steel) {
 
 // ------------------------------------------------------------------ body geometry cache per type
 const bodyCache = {};
-function carGeos(type, s) {
-  if (bodyCache[type]) return bodyCache[type];
-  const L = s.len, W = s.wid, H = s.h, P = PROF[type];
+function carGeos(key, s) {
+  if (bodyCache[key]) return bodyCache[key];
+  const type = s.base || key;
+  const L = s.len, W = s.wid, H = s.h, P = PROF[type] || PROF.sedan;
   const lower = loftLower(L, W, P), cabin = loftCabin(L, W, H, P);
   const beltF = pl(P.belt, 0.95), aF = W / 2 * pl(P.wf, 0.95), zF = L / 2 * 0.985, zR = -L / 2 * 0.985;
   const trim = [], lights = [], tails = [], chrome = [], plate = [];
@@ -160,52 +163,259 @@ function carGeos(type, s) {
   plate.push(RB(0.52, 0.12, 0.03, 0, 0.42, L / 2 + 0.05, 0.01), RB(0.52, 0.12, 0.03, 0, ty - 0.14, -L / 2 - 0.0, 0.01));
   chrome.push(new THREE.CylinderGeometry(0.035, 0.035, 0.18, 8).rotateX(Math.PI / 2).translate(-W * 0.3, 0.3, -L / 2 - 0.02));
   // wheel arch liners
-  const wz = L * (type === 'van' ? 0.34 : 0.33), wr = type === 'van' || type === 'police' || type === 'suv' ? 0.4 : type === 'army' ? 0.46 : type === 'sports' || type === 'super' ? 0.36 : 0.34;
+  const wz = L * (type === 'van' ? 0.34 : 0.33), wr = Math.min(0.46, (type === 'van' || type === 'police' || type === 'suv' || type === 'muv' ? 0.4 : type === 'army' ? 0.46 : type === 'sports' || type === 'super' ? 0.36 : type === 'hatch' ? 0.3 : 0.33) * (0.85 + 0.15 * L / 4.4));
   for (const z of [wz, -wz]) for (const sx of [-1, 1]) trim.push(new THREE.TorusGeometry(wr + 0.06, 0.05, 5, 12, Math.PI).rotateY(Math.PI / 2).translate(sx * W / 2 * 0.985, wr, z));
   // interior hint (dark box under glass so cabin isn't hollow)
   const interior = RB(W * 0.82, 0.3, L * (P.gh[3] - P.gh[0]) * 0.45, 0, pl(P.belt, 0) - 0.05, (P.gh[0] + P.gh[3]) / 4 * L, 0.05);
   const res = { lower, cabin, trim: merge(trim), mirrors: merge(mirrors), lights: merge(lights), tails: merge(tails), chrome: merge(chrome), plate: merge(plate), interior, wz, wr };
-  return (bodyCache[type] = res);
+  return (bodyCache[key] = res);
 }
 
 // ------------------------------------------------------------------ public: build model
 export function buildCar(type, s, color, LIGHT_MAT, TAIL_MAT, SIREN) {
   const grp = new THREE.Group(); const body = new THREE.Group(); grp.add(body);
-  const paints = [], glasses = [], wheels = [];
+  const paints = [], glasses = [], wheels = []; const base = s.base || type; let rider = null;
   const add = (geo, mat, cast = true, tgt = body) => { const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = false; tgt.add(m); return m; };
-  if (type === 'rickshaw') buildRickshaw(s, color, body, add, paints, wheels, LIGHT_MAT, TAIL_MAT, grp);
-  else if (type === 'bus') buildBus(s, color, body, add, paints, glasses, wheels, LIGHT_MAT, TAIL_MAT, grp);
+  const ctx = { s, color, body, add, paints, glasses, wheels, LIGHT_MAT, TAIL_MAT, grp };
+  if (base === 'rickshaw') { buildRickshaw(s, color, body, add, paints, wheels, LIGHT_MAT, TAIL_MAT, grp); rider = makeRider(s, 'auto'); rider.position.set(0, 0.62, s.len * 0.1); }
+  else if (base === 'bus') buildBus(s, color, body, add, paints, glasses, wheels, LIGHT_MAT, TAIL_MAT, grp);
+  else if (base === 'bike' || base === 'scooter') { buildTwoWheeler(ctx); rider = makeRider(s, base); rider.position.set(0, 0, base === 'scooter' ? -0.12 : -0.05); }
+  else if (base === 'erick') { buildErick(ctx); rider = makeRider(s, 'auto'); rider.position.set(0, 0.42, s.len * 0.12); }
+  else if (base === 'truck') buildTruck(ctx);
+  else if (base === 'tempo') buildTempo(ctx);
+  else if (base === 'tractor') { buildTractor(ctx); rider = makeRider(s, 'farmer'); rider.position.set(0, 0.9, -s.len * 0.12 - (s.trolley ? -s.len * 0.18 : 0)); }
   else {
     const g = carGeos(type, s);
-    const low = type === 'taxi' ? '#121214' : color; const top = color;
-    const pm = paintMat(low), tm = paintMat(top);
+    const pm = paintMat(color), tm = paintMat(s.twoTone || color);
     paints.push(add(g.lower, pm));
     const cab = add(g.cabin, [tm, CM.glass]); paints.push(cab); glasses.push(cab);
-    add(g.trim, CM.trim); add(g.mirrors, pm); add(g.lights, LIGHT_MAT, false); add(g.tails, TAIL_MAT, false); add(g.chrome, CM.chrome, false); add(g.plate, CM.plate, false); add(g.interior, CM.interior, false);
-    if (type === 'police') {
-      add(RB(0.03, 0.2, s.len * 0.8, s.wid / 2 + 0.005, 0.72, 0, 0.01).toNonIndexed(), paintMat('#1f4fbf'), false);
-      add(RB(0.03, 0.2, s.len * 0.8, -s.wid / 2 - 0.005, 0.72, 0, 0.01).toNonIndexed(), paintMat('#1f4fbf'), false);
-    }
-    if (type === 'taxi') add(RB(0.5, 0.16, 0.28, 0, s.h + 0.08, -0.05 * s.len, 0.03), paintMat('#ffd60a'));
-    if (type === 'sports') { const sy = pl(PROF.sports.belt, -0.92); add(RB(s.wid * 0.86, 0.04, 0.3, 0, sy + 0.18, -s.len / 2 + 0.22, 0.02), CM.trim); for (const sx of [-0.3, 0.3]) add(RB(0.04, 0.2, 0.08, sx * s.wid, sy + 0.08, -s.len / 2 + 0.24, 0.01), CM.trim, false); }
-    for (const z of [g.wz, -g.wz]) for (const sx of [-1, 1]) { const w = makeWheel(g.wr, 0.24, sx, type === 'van'); w.position.set(sx * (s.wid / 2 - 0.14), g.wr, z); w.userData.front = z > 0; grp.add(w); wheels.push(w); }
+    add(g.trim, CM.trim); add(g.mirrors, pm); add(g.lights, LIGHT_MAT, false); add(g.tails, TAIL_MAT, false); add(g.chrome, CM.chrome, false); add(g.plate, plateMat(s), false); add(g.interior, CM.interior, false);
+    if (s.stripe) for (const sx of [-1, 1]) add(RB(0.03, 0.2, s.len * 0.8, sx * (s.wid / 2 + 0.005), 0.72 + (base === 'van' ? 0.25 : 0), 0, 0.01).toNonIndexed(), paintMat(s.stripe), false);
+    if (s.decal) for (const sx of [-1, 1]) { const d = add(new THREE.PlaneGeometry(s.len * 0.42, 0.34).rotateY(sx * Math.PI / 2).translate(sx * (s.wid / 2 + 0.02), 1.15, -s.len * 0.08), decalMat(s.decal, s.stripe || '#c8202a'), false); d.renderOrder = 1; }
+    if (s.roofSign) add(RB(0.5, 0.16, 0.28, 0, s.h + 0.08, -0.05 * s.len, 0.03), paintMat('#ffd60a'));
+    if (s.beacon) add(new THREE.SphereGeometry(0.09, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(0.25, s.h, 0.05 * s.len), SIREN.red, false);
+    if (s.offroad) { add(RB(0.7, 0.7, 0.22, 0, 1.05, -s.len / 2 - 0.12, 0.2), CM.rubber); }
+    if (base === 'sports') { const sy = pl(PROF.sports.belt, -0.92); add(RB(s.wid * 0.86, 0.04, 0.3, 0, sy + 0.18, -s.len / 2 + 0.22, 0.02), CM.trim); for (const sx of [-0.3, 0.3]) add(RB(0.04, 0.2, 0.08, sx * s.wid, sy + 0.08, -s.len / 2 + 0.24, 0.01), CM.trim, false); }
+    if (base === 'army') { add(RB(s.wid * 0.9, 0.06, s.len * 0.45, 0, s.h + 0.02, -s.len * 0.2, 0.03), paintMat('#3a4218')); }
+    for (const z of [g.wz, -g.wz]) for (const sx of [-1, 1]) { const w = makeWheel(g.wr, 0.2 + s.wid * 0.025, sx, base === 'van' || base === 'army' || base === 'taxi'); w.position.set(sx * (s.wid / 2 - 0.14), g.wr, z); w.userData.front = z > 0; w.userData.r = g.wr; grp.add(w); wheels.push(w); }
   }
+  if (rider) { body.add(rider); rider.visible = false; }
   const blob = new THREE.Mesh(BLOB_GEO, BLOB_MAT); blob.scale.set(s.wid * 1.25, 1, s.len * 1.12); blob.position.y = 0.03; blob.renderOrder = 1; grp.add(blob);
   let siren = null;
-  if (type === 'police') {
-    siren = new THREE.Group();
-    const r = new THREE.Mesh(RB(0.48, 0.12, 0.26, -0.27, 0.08, 0, 0.04), SIREN.red); const b = new THREE.Mesh(RB(0.48, 0.12, 0.26, 0.27, 0.08, 0, 0.04), SIREN.blue);
-    siren.add(r, b); siren.add(new THREE.Mesh(RB(1.1, 0.08, 0.3, 0, 0, 0, 0.03), CM.trim)); siren.position.set(0, s.h + 0.04, -0.05 * s.len); body.add(siren);
+  if (s.siren) {
+    siren = new THREE.Group(); const two = base === 'bike';
+    const A = s.siren === 'amb' ? SIREN.blue : SIREN.red, B = s.siren === 'fire' ? SIREN.red : SIREN.blue;
+    const r = new THREE.Mesh(RB(two ? 0.1 : 0.48, 0.12, two ? 0.1 : 0.26, two ? -0.12 : -0.27, 0.08, 0, 0.04), A); const b = new THREE.Mesh(RB(two ? 0.1 : 0.48, 0.12, two ? 0.1 : 0.26, two ? 0.12 : 0.27, 0.08, 0, 0.04), B);
+    siren.add(r, b); if (!two) siren.add(new THREE.Mesh(RB(1.1, 0.08, 0.3, 0, 0, 0, 0.03), CM.trim));
+    const sy = base === 'truck' ? s.h * 0.92 : base === 'bike' ? 0.95 : s.h + 0.04; const sz = base === 'truck' ? s.len / 2 - 1.2 : base === 'bike' ? -0.85 : base === 'tempo' ? s.len * 0.18 : -0.05 * s.len;
+    siren.position.set(0, sy, sz); body.add(siren);
   }
   // LOD set: small parts hidden when the car is far away (saves ~12-18 draw calls per distant car)
-  const detail = [], DET = new Set([CM.chrome, CM.plate, CM.interior, CM.alloy, CM.trim]);
-  grp.traverse(o => { if (o.isMesh && !Array.isArray(o.material) && DET.has(o.material) && o.parent !== siren) detail.push(o); });
+  const detail = [], DET = new Set([CM.chrome, CM.interior, CM.alloy, CM.trim]);
+  grp.traverse(o => { if (o.isMesh && !Array.isArray(o.material) && (DET.has(o.material) || o.material.userData?.plate) && o.parent !== siren && !(rider && isChild(o, rider))) detail.push(o); });
   for (const w of wheels) for (const c of w.children) if (c.isGroup) detail.push(c);
-  return { grp, body, wheels, siren, paints, glasses, detail };
+  return { grp, body, wheels, siren, paints, glasses, detail, rider, base };
+}
+const isChild = (o, p) => { while (o) { if (o === p) return true; o = o.parent; } return false; };
+
+// ------------------------------------------------------------------ Indian number plates (DL series; commercial = yellow)
+const plateCache = new Map();
+function plateMat(s) {
+  const com = s.commercial === 1 || (s.commercial && Math.random() < s.commercial); const ev = !!s.ev; const gov = !!s.govt;
+  const k = (com ? 'c' : 'p') + (ev ? 'e' : '') + (gov ? 'g' : '') + ((Math.random() * 6) | 0);
+  if (plateCache.has(k)) return plateCache.get(k);
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
+  x.fillStyle = ev ? '#1f8a3a' : com ? '#f2c80f' : '#f4f4ef'; x.fillRect(0, 0, 256, 64);
+  x.strokeStyle = '#111'; x.lineWidth = 4; x.strokeRect(3, 3, 250, 58);
+  x.fillStyle = '#2a4aa8'; x.fillRect(6, 6, 22, 52); x.fillStyle = '#fff'; x.font = '700 11px sans-serif'; x.textAlign = 'center'; x.fillText('IND', 17, 52);
+  const L2 = 'ABCDEFGHJKLMNPRSTUVWXYZ', R = (n) => L2[(Math.random() * L2.length) | 0];
+  const dist = gov ? 'DL 1' : 'DL ' + (1 + ((Math.random() * 12) | 0)), ser = com ? (Math.random() < 0.5 ? 'R' : 'G') : ['C', 'S', 'Y', 'Z', 'V'][(Math.random() * 5) | 0];
+  const txt = `${dist}${ser} ${R()}${R()} ${String(1000 + ((Math.random() * 8999) | 0))}`;
+  x.fillStyle = ev ? (com ? '#f2c80f' : '#fff') : '#111'; x.font = '700 30px "DejaVu Sans Mono", monospace'; x.textAlign = 'center'; x.fillText(txt, 142, 44);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.45 }); m.userData.plate = true; plateCache.set(k, m); return m;
+}
+const decalCache = new Map();
+function decalMat(text, col) {
+  const k = text + col; if (decalCache.has(k)) return decalCache.get(k);
+  const c = document.createElement('canvas'); c.width = 512; c.height = 96; const x = c.getContext('2d');
+  x.fillStyle = col; x.font = '800 70px Rajdhani, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 256, 52);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.5, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }); decalCache.set(k, m); return m;
+}
+
+// ------------------------------------------------------------------ riders (for two/three-wheelers & tractors; visible only when driven)
+const skinM = new THREE.MeshStandardMaterial({ color: '#b07a52', roughness: 0.7 });
+const riderMats = {};
+const RM = (c) => riderMats[c] || (riderMats[c] = new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 }));
+function makeRider(s, kind) {
+  const r = new THREE.Group(); const shirts = ['#f2f2f2', '#3a5a8a', '#8a2a2a', '#2a2a2a', '#c8a050', '#5a7a5a', '#e8d8b8'];
+  const shirt = kind === 'auto' ? '#8a7a4a' : kind === 'farmer' ? '#f2f2ee' : shirts[(Math.random() * shirts.length) | 0];
+  const pants = kind === 'farmer' ? '#f2f2ee' : kind === 'auto' ? '#8a7a4a' : ['#1f2a44', '#2a2a2a', '#5a4a3a'][(Math.random() * 3) | 0];
+  const two = kind === 'bike' || kind === 'scooter';
+  const seatY = two ? (kind === 'scooter' ? 0.72 : 0.8) : 0.45;
+  const add = (g, m) => { const o = new THREE.Mesh(g, m); o.castShadow = true; r.add(o); return o; };
+  // hips/thighs forward, shins down
+  for (const sx of [-1, 1]) {
+    add(RB(0.15, 0.15, 0.46, sx * 0.13, seatY + 0.02, 0.18, 0.06), RM(pants));
+    add(RB(0.13, two ? 0.48 : 0.42, 0.14, sx * (two ? 0.2 : 0.13), seatY - 0.22, 0.44, 0.05), RM(pants));
+  }
+  const lean = two ? (s.fairing ? 0.55 : 0.22) : 0.05;
+  const torso = new THREE.Group(); torso.position.set(0, seatY + 0.08, 0); torso.rotation.x = lean; r.add(torso);
+  const tadd = (g, m) => { const o = new THREE.Mesh(g, m); o.castShadow = true; torso.add(o); return o; };
+  tadd(RB(0.4, 0.56, 0.24, 0, 0.3, 0, 0.08), RM(shirt));
+  tadd(new THREE.SphereGeometry(0.115, 12, 10).translate(0, 0.72, 0.02), skinM);
+  if (two) tadd(new THREE.SphereGeometry(0.15, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62).translate(0, 0.74, 0.0), RM(['#111', '#f2f2f2', '#c8202a', '#2a4aa8'][(Math.random() * 4) | 0]));
+  else if (kind === 'farmer') tadd(new THREE.TorusGeometry(0.11, 0.05, 6, 14).rotateX(Math.PI / 2).translate(0, 0.8, 0.02), RM(['#f2a020', '#f2f2f2', '#c8202a'][(Math.random() * 3) | 0]));
+  else tadd(new THREE.SphereGeometry(0.12, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 0.76, 0.02), RM('#1a1a1a'));
+  for (const sx of [-1, 1]) { const a = tadd(RB(0.1, 0.1, 0.52, sx * 0.22, 0.46, 0.24, 0.04), RM(shirt)); a.rotation.x = -0.25; tadd(new THREE.SphereGeometry(0.05, 8, 6).translate(sx * 0.22, 0.38, 0.5), skinM); }
+  return r;
+}
+
+// ------------------------------------------------------------------ two-wheelers
+function buildTwoWheeler({ s, color, body, add, paints, wheels, LIGHT_MAT, TAIL_MAT, grp }) {
+  const L = s.len, sc = s.base === 'scooter'; const pm = paintMat(color);
+  const wr = sc ? 0.25 : s.cruiser || s.adv ? 0.34 : 0.32, wb = L * 0.62;
+  for (const [z, f] of [[wb / 2, true], [-wb / 2, false]]) { const w = makeWheel(wr, sc ? 0.11 : 0.12, 1, false); w.position.set(0, wr, z); w.userData.front = f; w.userData.r = wr; grp.add(w); wheels.push(w); }
+  if (sc) {
+    // step-through scooter: front apron, floorboard, rear body, seat
+    paints.push(add(RB(0.36, 0.72, 0.22, 0, 0.62, wb / 2 - 0.12, 0.1, 3), pm));
+    add(RB(0.32, 0.08, 0.5, 0, 0.32, 0.02, 0.03), CM.trim);
+    paints.push(add(RB(0.4, 0.38, 0.72, 0, 0.5, -0.3, 0.16, 3), pm));
+    add(RB(0.3, 0.1, 0.62, 0, 0.74, -0.26, 0.05), CM.seat);
+    add(new THREE.CylinderGeometry(0.018, 0.018, 0.62, 6).rotateZ(Math.PI / 2).translate(0, 1.02, wb / 2 - 0.16), CM.chrome, false);
+    paints.push(add(RB(0.28, 0.16, 0.16, 0, 1.0, wb / 2 - 0.14, 0.06), pm));
+    add(RB(0.14, 0.1, 0.04, 0, 0.98, wb / 2 - 0.05, 0.03), LIGHT_MAT, false); add(RB(0.16, 0.06, 0.04, 0, 0.6, -0.68, 0.02), TAIL_MAT, false);
+    add(RB(0.03, 0.08, 0.3, 0, wr * 1.05, -wb / 2, 0.01), paintMat('#222'), false);
+    add(RB(0.22, 0.05, 0.12, 0, 0.42, -0.7, 0.01), plateMat(s), false);
+    if (s.box) paints.push(add(RB(0.48, 0.44, 0.42, 0, 1.02, -0.6, 0.04), paintMat(s.colors[0])));
+  } else {
+    // motorcycle: tank, engine block, seat, forks, headlamp, tail
+    paints.push(add(RB(0.3, 0.24, 0.52, 0, 0.86, 0.12, 0.1, 3), pm));
+    add(RB(0.26, 0.3, 0.42, 0, 0.5, 0.02, 0.06), CM.trim);
+    add(new THREE.CylinderGeometry(0.11, 0.11, 0.28, 10).rotateZ(Math.PI / 2).translate(0, 0.42, 0.05), CM.alloy, false);
+    add(RB(0.26, 0.1, 0.62, 0, s.cruiser ? 0.8 : 0.88, -0.34, 0.05), CM.seat);
+    paints.push(add(RB(0.22, 0.12, 0.42, 0, 0.84, -0.66, 0.05), pm));
+    for (const sx of [-1, 1]) add(new THREE.CylinderGeometry(0.02, 0.02, 0.72, 6).rotateX(-0.42).translate(sx * 0.09, 0.62, wb / 2 - 0.13), CM.chrome, false);
+    add(new THREE.CylinderGeometry(0.018, 0.018, 0.72, 6).rotateZ(Math.PI / 2).translate(0, 1.02, wb / 2 - 0.32), CM.trim, false);
+    add(new THREE.CylinderGeometry(s.cruiser ? 0.1 : 0.08, 0.08, 0.08, 14).rotateX(Math.PI / 2).translate(0, 0.94, wb / 2 - 0.08), LIGHT_MAT, false);
+    add(RB(0.12, 0.06, 0.04, 0, 0.84, -0.88, 0.02), TAIL_MAT, false);
+    add(new THREE.CylinderGeometry(0.04, 0.05, 0.7, 8).rotateX(Math.PI / 2).translate(0.16, 0.36, -0.42), CM.chrome, false); // exhaust
+    add(RB(0.22, 0.12, 0.03, 0, 0.62, -0.9, 0.01), plateMat(s), false);
+    if (s.fairing) paints.push(add(RB(0.42, 0.42, 0.5, 0, 0.82, wb / 2 - 0.2, 0.14, 3), pm));
+    if (s.stripe) add(RB(0.32, 0.06, 0.54, 0, 0.98, 0.12, 0.02), paintMat(s.stripe), false);
+    if (s.adv) add(RB(0.5, 0.3, 0.3, 0, 0.86, -0.72, 0.04), CM.trim);
+  }
+  // fender
+  add(new THREE.TorusGeometry(wr + 0.04, 0.03, 4, 10, Math.PI * 0.7).rotateY(Math.PI / 2).rotateX(0.3).translate(0, wr, wb / 2), CM.trim, false);
+}
+// ------------------------------------------------------------------ e-rickshaw (Delhi "toto")
+function buildErick({ s, color, body, add, paints, wheels, LIGHT_MAT, TAIL_MAT, grp }) {
+  const W = s.wid, L = s.len, H = s.h; const pm = paintMat(color);
+  paints.push(add(RB(W, 0.3, L * 0.7, 0, 0.45, -L * 0.1, 0.06), pm));
+  add(RB(W * 0.95, 0.08, L * 0.9, 0, H, -L * 0.04, 0.04), s.cargo ? paintMat('#2a2a2a') : paintMat('#e8e8e8'));
+  for (const [x, z] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) add(new THREE.CylinderGeometry(0.022, 0.022, H - 0.6, 6).translate(x * (W / 2 - 0.04), 0.6 + (H - 0.6) / 2, z > 0 ? L * 0.32 : -L * 0.44), CM.chrome, false);
+  add(RB(0.06, 0.6, 0.06, 0, 0.75, L * 0.42, 0.02), CM.trim); // steering column
+  add(new THREE.CylinderGeometry(0.016, 0.016, 0.6, 6).rotateZ(Math.PI / 2).translate(0, 1.05, L * 0.4), CM.chrome, false);
+  paints.push(add(RB(W * 0.7, 0.42, 0.06, 0, 0.62, L * 0.47, 0.04), pm));
+  add(RB(0.14, 0.1, 0.05, 0, 0.88, L * 0.49, 0.03), LIGHT_MAT, false);
+  add(RB(W * 0.95, 0.65, 0.04, 0, H - 0.4, L * 0.4, 0.02), CM.glass, false);
+  if (!s.cargo) { add(RB(W * 0.9, 0.14, 0.42, 0, 0.82, -L * 0.22, 0.05), CM.seat); add(RB(W * 0.9, 0.4, 0.08, 0, 1.08, -L * 0.42, 0.04), CM.seat); add(RB(W * 0.6, 0.14, 0.34, 0, 0.82, L * 0.12, 0.05), CM.seat); }
+  else add(RB(W, 0.45, L * 0.5, 0, 0.82, -L * 0.2, 0.03), paintMat('#5a5a5a'));
+  for (const sx of [-1, 1]) add(RB(0.1, 0.08, 0.04, sx * W * 0.38, 0.6, -L * 0.46, 0.02), TAIL_MAT, false);
+  add(RB(0.4, 0.1, 0.03, 0, 0.5, -L * 0.46, 0.01), plateMat(s), false);
+  const wr = 0.24;
+  for (const [x, z, f] of [[0, L * 0.4, true], [W / 2 - 0.05, -L * 0.3, false], [-W / 2 + 0.05, -L * 0.3, false]]) { const w = makeWheel(wr, 0.1, x < 0 ? -1 : 1, true); w.position.set(x, wr, z); w.userData.front = f; w.userData.r = wr; grp.add(w); wheels.push(w); }
+}
+// ------------------------------------------------------------------ trucks (painted Indian lorry, tanker, tipper, container, fire tender)
+const truckArt = new Map();
+function truckArtMat(color) {
+  if (truckArt.has(color)) return truckArt.get(color);
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d');
+  x.fillStyle = color; x.fillRect(0, 0, 512, 256);
+  const band = ['#f2c80f', '#2a8a3a', '#c8202a', '#2a4aa8', '#ffffff']; for (let i = 0; i < 5; i++) { x.fillStyle = band[i]; x.fillRect(0, 186 + i * 8, 512, 8); }
+  for (let i = 0; i < 16; i++) { x.fillStyle = band[i % 5]; x.beginPath(); x.moveTo(i * 32, 0); x.lineTo(i * 32 + 16, 26); x.lineTo(i * 32 + 32, 0); x.fill(); }
+  x.fillStyle = '#fff'; x.strokeStyle = '#111'; x.lineWidth = 6; x.font = '800 54px Rajdhani, sans-serif'; x.textAlign = 'center';
+  x.strokeText('HORN OK PLEASE', 256, 110); x.fillText('HORN OK PLEASE', 256, 110);
+  x.font = '700 30px Rajdhani, sans-serif'; x.fillStyle = '#f2c80f'; x.fillText('Buri Nazar Wale Tera Muh Kaala', 256, 160);
+  x.fillStyle = '#111'; x.font = '700 22px sans-serif'; x.fillText('USE DIPPER AT NIGHT', 256, 245);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.7 }); truckArt.set(color, m); return m;
+}
+function buildTruck({ s, color, body, add, paints, glasses, wheels, LIGHT_MAT, TAIL_MAT, grp }) {
+  const W = s.wid, L = s.len, H = s.h; const pm = paintMat(color); const cabL = 1.9, cabZ = L / 2 - cabL / 2;
+  // chassis
+  add(RB(W * 0.7, 0.3, L * 0.96, 0, 0.72, 0, 0.04), CM.trim);
+  // cab (Indian lorries: rounded snub nose, painted)
+  paints.push(add(RB(W, 1.35, cabL, 0, 1.55, cabZ, 0.22, 3), pm));
+  const gl = add(RB(W * 0.92, 0.6, 0.06, 0, 2.0, L / 2 - 0.02, 0.03), CM.glass, false); glasses.push(gl);
+  for (const sx of [-1, 1]) { add(RB(0.04, 0.5, 0.8, sx * W / 2, 1.98, cabZ, 0.02), CM.glass, false); add(RB(0.3, 0.12, 0.06, sx * (W / 2 - 0.3), 1.05, L / 2 + 0.01, 0.03), LIGHT_MAT, false); add(RB(0.08, 0.36, 0.06, sx * (W / 2 + 0.12), 2.1, L / 2 - 0.2, 0.02), CM.trim); }
+  add(RB(W * 0.98, 0.26, 0.2, 0, 0.7, L / 2 + 0.05, 0.06), CM.chrome);
+  add(RB(0.6, 0.15, 0.03, 0, 0.92, L / 2 + 0.07, 0.01), plateMat(s), false);
+  paints.push(add(RB(W * 1.02, 0.32, cabL * 0.9, 0, 2.38, cabZ, 0.08), pm)); // roof visor
+  const bedL = L - cabL - 0.15, bedZ = -L / 2 + bedL / 2;
+  if (s.tanker) { const tk = add(new THREE.CylinderGeometry(W * 0.48, W * 0.48, bedL * 0.96, 18).rotateX(Math.PI / 2).scale(1, 0.9, 1).translate(0, 1.0 + W * 0.43, bedZ), paintMat(s.tanker)); paints.push(tk); add(RB(W * 0.5, 0.1, 0.5, 0, 2.15, bedZ, 0.03), CM.trim); }
+  else if (s.container) { paints.push(add(RB(W, 2.6, bedL, 0, 2.3, bedZ, 0.04), paintMat(s.colors[(Math.random() * s.colors.length) | 0] || '#2a6ab8'))); for (let z = -bedL / 2 + 0.5; z < bedL / 2; z += 0.6) for (const sx of [-1, 1]) add(RB(0.03, 2.5, 0.08, sx * (W / 2 + 0.01), 2.3, bedZ + z, 0.01), CM.trim, false); }
+  else if (s.tipper) { paints.push(add(RB(W, 1.1, bedL, 0, 1.55, bedZ, 0.05), pm)); add(RB(W * 0.92, 0.5, bedL * 0.94, 0, 1.95, bedZ, 0.2), paintMat('#7a5a3a')); }
+  else if (s.box) { paints.push(add(RB(W, H - 1.0, bedL, 0, 1.0 + (H - 1.0) / 2, bedZ, 0.06), paintMat(s.box))); }
+  else if (s.covered) { paints.push(add(RB(W, 1.0, bedL, 0, 1.4, bedZ, 0.04), pm)); const cv = add(new THREE.CylinderGeometry(W / 2, W / 2, bedL, 14, 1, true, -Math.PI / 2, Math.PI).rotateZ(0).rotateX(Math.PI / 2).translate(0, 1.9, bedZ), paintMat(typeof s.covered === 'string' ? s.covered : '#3a5a3a')); cv.material.side = THREE.DoubleSide; }
+  else if (s.fire) { paints.push(add(RB(W, 1.6, bedL, 0, 1.75, bedZ, 0.08), pm)); add(RB(W * 0.3, 0.12, bedL * 1.05, 0, 2.7, bedZ + 0.3, 0.03), CM.chrome); for (let z = -bedL / 2; z < bedL / 2; z += 0.4) add(RB(W * 0.3, 0.04, 0.05, 0, 2.72, bedZ + z, 0.01), CM.chrome, false); for (const sx of [-1, 1]) add(RB(0.02, 0.24, bedL * 0.9, sx * (W / 2 + 0.01), 1.4, bedZ, 0.01), paintMat('#f2f2ee'), false); for (const sx of [-1, 1]) add(new THREE.PlaneGeometry(bedL * 0.6, 0.4).rotateY(sx * Math.PI / 2).translate(sx * (W / 2 + 0.02), 2.0, bedZ), decalMat('DELHI FIRE SERVICE', '#ffffff'), false); }
+  else {
+    // classic open lorry with painted wooden sides + tarpaulin load
+    const art = s.painted ? truckArtMat(color) : pm;
+    for (const sx of [-1, 1]) add(RB(0.08, 1.1, bedL, sx * (W / 2 - 0.04), 1.5, bedZ, 0.02), art);
+    add(RB(W, 1.1, 0.08, 0, 1.5, -L / 2 + 0.04, 0.02), art); add(RB(W, 0.3, 0.12, 0, 2.2, L / 2 - cabL - 0.1, 0.03), art);
+    add(RB(W * 0.94, 0.9, bedL * 0.9, 0, 2.2, bedZ, 0.3), paintMat(['#3a5a8a', '#c8a050', '#5a3a2a', '#2a4a2a'][(Math.random() * 4) | 0]));
+  }
+  for (const sx of [-1, 1]) add(RB(0.14, 0.14, 0.04, sx * (W / 2 - 0.2), 0.95, -L / 2 - 0.02, 0.02), TAIL_MAT, false);
+  const wr = 0.52, axles = L > 9 ? [L / 2 - 1.2, -L / 2 + 2.2, -L / 2 + 1.0] : [L / 2 - 1.2, -L / 2 + 1.4];
+  for (const z of axles) for (const sx of [-1, 1]) { const w = makeWheel(wr, 0.3, sx, true); w.position.set(sx * (W / 2 - 0.22), wr, z); w.userData.front = z > 0; w.userData.r = wr; grp.add(w); wheels.push(w); }
+}
+// ------------------------------------------------------------------ tempo / pickup (Chhota Haathi, 407)
+function buildTempo({ s, color, body, add, paints, glasses, wheels, LIGHT_MAT, TAIL_MAT, grp }) {
+  const W = s.wid, L = s.len, H = s.h; const pm = paintMat(color); const cabL = Math.min(1.5, L * 0.36), cabZ = L / 2 - cabL / 2;
+  add(RB(W * 0.8, 0.2, L * 0.95, 0, 0.52, 0, 0.04), CM.trim);
+  paints.push(add(RB(W, H - 0.55, cabL, 0, 0.55 + (H - 0.55) / 2, cabZ, 0.14, 3), pm));
+  const gl = add(RB(W * 0.88, (H - 0.55) * 0.42, 0.05, 0, H - (H - 0.55) * 0.28, L / 2 - 0.01, 0.03), CM.glass, false); glasses.push(gl);
+  for (const sx of [-1, 1]) { add(RB(0.04, (H - 0.55) * 0.38, cabL * 0.5, sx * W / 2, H - (H - 0.55) * 0.3, cabZ, 0.02), CM.glass, false); add(RB(0.22, 0.12, 0.05, sx * (W / 2 - 0.25), 0.8, L / 2 + 0.01, 0.03), LIGHT_MAT, false); add(RB(0.1, 0.12, 0.04, sx * (W / 2 - 0.12), 0.8, -L / 2 - 0.01, 0.02), TAIL_MAT, false); }
+  add(RB(0.5, 0.12, 0.03, 0, 0.6, L / 2 + 0.02, 0.01), plateMat(s), false);
+  const bedL = L - cabL - 0.1, bedZ = -L / 2 + bedL / 2;
+  if (s.covered) { paints.push(add(RB(W, H - 0.6, bedL, 0, 0.6 + (H - 0.6) / 2, bedZ, 0.06), paintMat('#3a5a8a'))); }
+  else if (s.fire) { paints.push(add(RB(W, 0.9, bedL, 0, 1.05, bedZ, 0.06), pm)); add(new THREE.CylinderGeometry(0.4, 0.4, bedL * 0.7, 12).rotateX(Math.PI / 2).translate(0, 1.6, bedZ), paintMat('#f2f2ee')); }
+  else {
+    add(RB(W, 0.08, bedL, 0, 0.66, bedZ, 0.02), CM.trim);
+    for (const sx of [-1, 1]) add(RB(0.05, 0.45, bedL, sx * (W / 2 - 0.02), 0.9, bedZ, 0.01), pm);
+    add(RB(W, 0.45, 0.05, 0, 0.9, -L / 2 + 0.02, 0.01), pm);
+    if (s.veg) for (let i = 0; i < 6; i++) add(new THREE.SphereGeometry(0.3, 8, 6).translate((Math.random() - 0.5) * W * 0.6, 0.95, bedZ + (Math.random() - 0.5) * bedL * 0.7), paintMat(['#3a8a2a', '#c8202a', '#e09020', '#6a3a8a'][i % 4]));
+    else if (s.gas) for (let i = 0; i < 10; i++) add(new THREE.CylinderGeometry(0.15, 0.15, 0.7, 10).translate(((i % 3) - 1) * 0.34, 1.0, bedZ + (Math.floor(i / 3) - 1.5) * 0.36), paintMat('#c8202a'));
+    else if (Math.random() < 0.6) add(RB(W * 0.85, 0.6, bedL * 0.8, 0, 1.0, bedZ, 0.1), paintMat(['#c8a050', '#3a5a8a', '#8a6a4a'][(Math.random() * 3) | 0]));
+  }
+  const wr = 0.33;
+  for (const z of [L / 2 - cabL * 0.55, -L / 2 + 0.8]) for (const sx of [-1, 1]) { const w = makeWheel(wr, 0.18, sx, true); w.position.set(sx * (W / 2 - 0.15), wr, z); w.userData.front = z > 0; w.userData.r = wr; grp.add(w); wheels.push(w); }
+}
+// ------------------------------------------------------------------ tractor (+ optional trolley)
+function buildTractor({ s, color, body, add, paints, wheels, LIGHT_MAT, TAIL_MAT, grp }) {
+  const W = s.wid, Lt = 3.4; const pm = paintMat(color); const off = s.trolley ? (s.len - Lt) / 2 : 0;
+  paints.push(add(RB(0.8, 0.75, 1.7, 0, 1.0, off + 0.65, 0.12, 3), pm)); // bonnet
+  add(RB(0.82, 0.2, 0.05, 0, 0.85, off + 1.5, 0.02), CM.chrome, false);
+  add(new THREE.CylinderGeometry(0.05, 0.05, 1.1, 8).translate(0.3, 1.8, off + 1.0), CM.trim, false); // exhaust stack
+  add(RB(0.9, 0.5, 0.8, 0, 0.95, off - 0.6, 0.1), CM.trim);
+  add(RB(0.55, 0.12, 0.45, 0, 1.4, off - 0.75, 0.05), CM.seat);
+  add(new THREE.TorusGeometry(0.2, 0.025, 6, 16).rotateX(-1.0).translate(0, 1.7, off - 0.25), CM.trim, false);
+  for (const sx of [-1, 1]) { paints.push(add(new THREE.TorusGeometry(0.7, 0.08, 6, 16, Math.PI).rotateY(Math.PI / 2).translate(sx * 0.78, 0.72, off - 0.75), pm)); add(RB(0.12, 0.1, 0.05, sx * 0.25, 1.2, off + 1.52, 0.03), LIGHT_MAT, false); }
+  const wr = 0.72, fr = 0.38;
+  for (const sx of [-1, 1]) { const w = makeWheel(wr, 0.38, sx, true); w.position.set(sx * 0.78, wr, off - 0.75); w.userData.r = wr; grp.add(w); wheels.push(w); const f = makeWheel(fr, 0.16, sx, true); f.position.set(sx * 0.6, fr, off + 1.1); f.userData.front = true; f.userData.r = fr; grp.add(f); wheels.push(f); }
+  if (s.trolley) {
+    const tl = s.len - Lt - 0.3, tz = -s.len / 2 + tl / 2;
+    add(RB(0.12, 0.12, 1.2, 0, 0.7, tz + tl / 2 + 0.5, 0.03), CM.trim);
+    paints.push(add(RB(W + 0.3, 0.9, tl, 0, 1.15, tz, 0.04), paintMat('#3a6aa8')));
+    add(RB(W + 0.1, 0.6, tl * 0.9, 0, 1.7, tz, 0.2), paintMat(['#d8c070', '#8a6a3a', '#5a8a3a'][(Math.random() * 3) | 0]));
+    for (const sx of [-1, 1]) { const w = makeWheel(0.45, 0.2, sx, true); w.position.set(sx * (W / 2 + 0.05), 0.45, tz); w.userData.r = 0.45; grp.add(w); wheels.push(w); add(RB(0.1, 0.1, 0.04, sx * W * 0.4, 0.9, -s.len / 2 - 0.01, 0.02), TAIL_MAT, false); }
+  }
 }
 
 function buildRickshaw(s, color, body, add, paints, wheels, LIGHT_MAT, TAIL_MAT, grp) {
-  const W = s.wid, L = s.len, H = s.h; const pm = paintMat(color), green = paintMat('#1f4a2a');
+  const W = s.wid, L = s.len, H = s.h; const pm = paintMat(s.top || color), green = paintMat(color);
   // floor tub + rear body
   paints.push(add(RB(W, 0.42, L * 0.62, 0, 0.5, -L * 0.16, 0.12, 3), green));
   paints.push(add(RB(W * 0.96, 0.32, L * 0.62, 0, 0.84, -L * 0.16, 0.1, 3), pm));
@@ -227,7 +437,8 @@ function buildRickshaw(s, color, body, add, paints, wheels, LIGHT_MAT, TAIL_MAT,
   add(new THREE.CylinderGeometry(0.02, 0.02, 0.7, 6).rotateZ(Math.PI / 2).translate(0, 1.18, L * 0.22), CM.chrome, false);
   add(RB(0.2, 0.14, 0.06, 0, 0.98, L * 0.5 - 0.02, 0.04), LIGHT_MAT, false);
   add(RB(0.16, 0.1, 0.04, W * 0.35, 0.8, -L * 0.47, 0.02), TAIL_MAT, false); add(RB(0.16, 0.1, 0.04, -W * 0.35, 0.8, -L * 0.47, 0.02), TAIL_MAT, false);
-  add(RB(0.5, 0.12, 0.03, 0, 0.62, -L * 0.48, 0.01), CM.plate, false);
+  add(RB(0.5, 0.12, 0.03, 0, 0.62, -L * 0.48, 0.01), plateMat(s), false);
+  if (s.cargo) add(RB(W * 1.02, 0.7, L * 0.5, 0, 1.25, -L * 0.24, 0.04), paintMat(color));
   const wr = 0.27;
   for (const [x, z, f] of [[0, L * 0.36, true], [W / 2 - 0.08, -L * 0.33, false], [-W / 2 + 0.08, -L * 0.33, false]]) { const w = makeWheel(wr, 0.13, x < 0 ? -1 : 1, true); w.position.set(x, wr, z); w.userData.front = f; grp.add(w); wheels.push(w); }
   add(new THREE.TorusGeometry(0.33, 0.05, 5, 12, Math.PI).rotateY(Math.PI / 2).translate(0, 0.32, L * 0.36), CM.trim);
@@ -243,8 +454,21 @@ function buildBus(s, color, body, add, paints, glasses, wheels, LIGHT_MAT, TAIL_
   add(merge(pil), pm, false);
   add(RB(W * 0.9, 1.3, 0.05, 0, 2.15, L / 2 - 0.0, 0.03), CM.glass, false);
   add(RB(W * 0.7, 0.3, 0.05, 0, 2.95, L / 2 + 0.01, 0.02), CM.trim, false); // destination board
+  add(new THREE.PlaneGeometry(W * 0.66, 0.26).translate(0, 2.95, L / 2 + 0.04), busBoard(s), false);
+  if (s.school) for (const sx of [-1, 1]) add(new THREE.PlaneGeometry(L * 0.5, 0.36).rotateY(sx * Math.PI / 2).translate(sx * (W / 2 + 0.02), 1.4, 0), decalMat('SCHOOL BUS', '#5a2a10'), false);
+  if (s.dtc) for (const sx of [-1, 1]) add(new THREE.PlaneGeometry(2.2, 0.4).rotateY(sx * Math.PI / 2).translate(sx * (W / 2 + 0.02), 1.3, L * 0.12), decalMat('DTC', '#ffffff'), false);
+  add(RB(0.6, 0.14, 0.03, 0, 0.62, -L / 2 - 0.02, 0.01), plateMat(s), false);
   add(RB(W * 0.96, 0.3, 0.2, 0, 0.45, L / 2 - 0.05, 0.08), CM.trim); add(RB(W * 0.96, 0.3, 0.2, 0, 0.45, -L / 2 + 0.05, 0.08), CM.trim);
   for (const sx of [-1, 1]) { add(RB(0.32, 0.18, 0.05, sx * (W / 2 - 0.3), 0.85, L / 2 + 0.01, 0.04), LIGHT_MAT, false); add(RB(0.25, 0.3, 0.05, sx * (W / 2 - 0.25), 1.0, -L / 2 - 0.01, 0.04), TAIL_MAT, false); }
   const wr = 0.5;
   for (const z of [L * 0.32, -L * 0.3]) for (const sx of [-1, 1]) { const w = makeWheel(wr, 0.3, sx, true); w.position.set(sx * (W / 2 - 0.2), wr, z); w.userData.front = z > 0; grp.add(w); wheels.push(w); add(new THREE.TorusGeometry(wr + 0.08, 0.06, 5, 12, Math.PI).rotateY(Math.PI / 2).translate(sx * W / 2 * 0.99, wr, z), CM.trim, false); }
+}
+
+const boardCache = new Map();
+const ROUTES = ['534 Anand Vihar', '764 Nehru Place', '423 Mehrauli', '901 Rohini', '522 Badarpur', '0-181 Mudrika', '620 ISBT', '729 Uttam Nagar', '33 Kashmere Gate', '502 Saket'];
+function busBoard(s) {
+  const r = ROUTES[(Math.random() * ROUTES.length) | 0]; if (boardCache.has(r)) return boardCache.get(r);
+  const c = document.createElement('canvas'); c.width = 256; c.height = 40; const x = c.getContext('2d'); x.fillStyle = '#111'; x.fillRect(0, 0, 256, 40);
+  x.fillStyle = '#ff9a1a'; x.font = '700 26px "DejaVu Sans Mono", monospace'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(r, 128, 21);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.MeshBasicMaterial({ map: t }); boardCache.set(r, m); return m;
 }

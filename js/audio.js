@@ -7,7 +7,7 @@ const SFX_FILES = ['pistol', 'smg', 'shotgun', 'explode', 'empty', 'switch', 're
 const BUF = {};
 
 export const TRACKS = {
-  theme: { f: 'theme', name: 'Sonapur Theme' },
+  theme: { f: 'theme', name: 'Dilli Theme' },
   chase: { f: 'chase', name: 'Chase' },
   action: { f: 'actiontrack', name: 'Action' },
   heist: { f: 'ld40_heavy_heist', name: 'Heavy Heist' },
@@ -21,8 +21,8 @@ export const TRACKS = {
 };
 export const STATIONS = [
   { id: 'off', name: 'Radio Band', freq: '—', tracks: [] },
-  { id: 'fm98', name: 'Radio Sonapur', freq: '98.3', tracks: ['funk', 'legends', 'movement'] },
-  { id: 'chill', name: 'Sea Face Chill', freq: '91.1', tracks: ['unwind', 'forward'] },
+  { id: 'fm98', name: 'Radio Dilli', freq: '98.3', tracks: ['funk', 'legends', 'movement'] },
+  { id: 'chill', name: 'India Gate Chill', freq: '91.1', tracks: ['unwind', 'forward'] },
   { id: 'gully', name: 'Gully Beats', freq: '104.8', tracks: ['action', 'chase', 'heist'] },
   { id: 'noir', name: 'Raat FM', freq: '88.6', tracks: ['suspense', 'tension'] },
 ];
@@ -159,7 +159,7 @@ export const Audio = {
     if (v && !v.dead) {
       const s = Math.abs(v.speed) / v.spec.max;
       if (v.rpm) { // rpm-driven: 4-stroke firing frequency, load-dependent timbre
-        const cyl = v.type === 'super' ? 10 : v.type === 'sports' ? 8 : v.type === 'rickshaw' ? 1 : v.type === 'bus' || v.type === 'army' ? 6 : 4;
+        const vb = v.spec.base || v.type; const cyl = vb === 'super' ? 10 : vb === 'sports' ? 8 : vb === 'rickshaw' || vb === 'bike' || vb === 'scooter' || vb === 'tractor' ? 1 : vb === 'erick' ? 0.5 : vb === 'bus' || vb === 'army' || vb === 'truck' ? 6 : 4;
         const red = v.ph?.p.red || 6500, x = v.rpm / red, load = v.throttle || 0;
         this.engDip = Math.max(0, (this.engDip || 0) - dt);
         const f = Math.max(14, v.rpm / 60 * cyl / 2 * (cyl > 6 ? 0.5 : 1)) * (1 - (this.engDip > 0 ? 0.08 : 0));
@@ -168,8 +168,8 @@ export const Audio = {
         this.engG.gain.setTargetAtTime(0.04 + x * 0.05 + load * 0.035, t, 0.06); this.rumG.gain.setTargetAtTime(0.05 + s * 0.1 + load * 0.04, t, 0.1);
       } else {
       const gears = 5, gs = Math.min(0.999, s) * gears, gear = gs % 1, gi = Math.floor(gs);
-      const base = v.type === 'rickshaw' ? 52 : v.type === 'bus' ? 30 : v.type === 'sports' ? 48 : 38;
-      const f = base + gear * (v.type === 'sports' ? 110 : 80) + gi * 6;
+      const vb2 = v.spec.base || v.type; const base = vb2 === 'rickshaw' || vb2 === 'tractor' ? 52 : vb2 === 'bike' ? 60 : vb2 === 'scooter' ? 70 : vb2 === 'bus' || vb2 === 'truck' ? 30 : vb2 === 'sports' ? 48 : 38;
+      const f = base + gear * (vb2 === 'sports' || vb2 === 'bike' ? 110 : 80) + gi * 6;
       for (const o of this.engs) o.frequency.setTargetAtTime(f, t, 0.04);
       this.engF.frequency.setTargetAtTime(350 + s * 1600 + gear * 400, t, 0.08);
       this.engG.gain.setTargetAtTime(0.05 + s * 0.05, t, 0.1); this.rumG.gain.setTargetAtTime(0.06 + s * 0.1, t, 0.1);
