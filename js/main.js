@@ -29,6 +29,9 @@ import { Places } from './places.js';
 import { LifeSim } from './lifesim.js';
 import { Interiors } from './interiors.js';
 import { Civic } from './civic.js';
+import { NpcAI } from './npcai.js';
+import { Street } from './street.js';
+import { Apps } from './apps.js';
 
 const $ = (id) => document.getElementById(id);
 G.fx = FX; G.audio = Audio; G.police = Police; G.ui = UI; G.missions = Missions; G.life = Life; G.diary = [];
@@ -320,6 +323,7 @@ async function build() {
   createPlayer(POI.station.x - 6, POI.station.z - 0.5);
   G.player.heading = G.camYaw = Math.atan2(20, -12);
   try { LifeSim.init(); Interiors.init(); Civic.init(); } catch (e) { console.error('v5 init', e); }
+  try { NpcAI.init(); Street.init(); Apps.init(); } catch (e) { console.error('v6 init', e); }
   UI.init(); Input.init(); G.weatherSys = Weather; Net.init(); Places.init();
   // pre-warm traffic around the player
   for (let i = 0; i < 40; i++) { Traffic.carT = 0; Traffic.pedT = 0; Traffic.parkT = 0; Traffic.update(0.02); }
@@ -404,7 +408,7 @@ function step(dt) {
   for (const v of G.vehicles) { v.distToCam = Math.hypot(v.pos.x - cx, v.pos.z - cz); v.mesh.visible = v.distToCam < G.q.fogFar * 0.75; if (v.mesh.visible && v.setLod) v.setLod(v.distToCam > (G.q.lodDist || 120) && v !== P.vehicle); }
   pf('cull', () => cullTick());
   pf('world', () => updateWorld(dt, { position: P.vehicle ? P.vehicle.pos : P.pos })); pf('metro', () => updateMetro(dt, camera.position.x, camera.position.z));
-  pf('fx', () => FX.update(dt)); pf('missions', () => Missions.update(dt)); pf('life', () => Life.update(dt)); pf('l5', () => { LifeSim.update(dt); Interiors.update(dt); Civic.update(dt); }); pf('ui', () => UI.update(dt)); pf('audio', () => Audio.update(dt));
+  pf('fx', () => FX.update(dt)); pf('missions', () => Missions.update(dt)); pf('life', () => Life.update(dt)); pf('l5', () => { LifeSim.update(dt); Interiors.update(dt); Civic.update(dt); try { NpcAI.update(dt); Street.update(dt); Apps.update(dt); } catch (e) { if (!G._v6e) { G._v6e = 1; console.error('v6', e); } } }); pf('ui', () => UI.update(dt)); pf('audio', () => Audio.update(dt));
   updateCamera(dt);
   pf('daynight', () => dayNightTick());
   pf('weather', () => Weather.update(dt, camera)); pf('venues', () => Venues.update(dt)); pf('places', () => Places.update(dt));
@@ -484,4 +488,4 @@ window.render_game_to_text = () => {
     bonds: G.bonds,
   });
 };
-window.__G = G; window.__dbg = { PlayerCtl, Vehicle, Input, spawnCop, Police, Actor };
+window.__G = G; window.__dbg = { Street, Apps, NpcAI, PlayerCtl, Vehicle, Input, spawnCop, Police, Actor };

@@ -105,7 +105,7 @@ export class Actor {
     G.scene.remove(this.mesh); this.removed = true;
     const i = G.actors.indexOf(this); if (i >= 0) G.actors.splice(i, 1);
     // living street peds go back to a pool (SkeletonUtils.clone + new materials = 20-35 ms spike on phones)
-    if (this.kind === 'ped' && !this.dead && !this.mission && PED_POOL.length < 14) { this.setWeapon('fists'); this.h.prevDead = false; this.h.hurt = false; PED_POOL.push(this.h); }
+    if (this.kind === 'ped' && !this.dead && !this.mission && !this.noPool && PED_POOL.length < 14) { this.setWeapon('fists'); this.h.prevDead = false; this.h.hurt = false; PED_POOL.push(this.h); }
   }
 }
 
@@ -180,11 +180,11 @@ function snapPed(a, x, z) {
 }
 const _w = [0, 0];
 let pedSeed = 1000;
-export function spawnPed(x, z) {
+export function spawnPed(x, z, look = null) {
   const tmp = {}; if (!NET.ready || !snapPed(tmp, x, z)) return null;
   walkPos(tmp.seg, tmp.t, tmp.ws, _w); const px = _w[0], pz = _w[1];
-  const pooled = PED_POOL.length ? PED_POOL.pop() : null; if (pooled) pedSeed++;
-  const a = new Actor('ped', pooled ? null : randomLook(pedSeed++), px, pz, pooled ? { h: pooled } : {});
+  const pooled = !look && PED_POOL.length ? PED_POOL.pop() : null; if (pooled) pedSeed++;
+  const a = new Actor('ped', look || (pooled ? null : randomLook(pedSeed++)), px, pz, pooled ? { h: pooled } : {});
   a.seg = tmp.seg; a.t = tmp.t; a.ws = tmp.ws; a.dir = Math.random() < 0.5 ? 1 : -1; a.walkSp = 1.1 + Math.random() * 0.6;
   a.hp = 60; a.maxHp = 60;
   a.onHurt = (src, from) => { if (from) { a.state = 'flee'; a.stateT = 8; a.threat = from.pos ? { x: from.pos.x, z: from.pos.z } : null; } };

@@ -389,7 +389,7 @@ export function animHuman(h, dt, s) {
   } else {
     h.prevDead = false;
     if (s.swim) target[sp > 0.5 ? 'Swim_Fwd_LoopF' : 'Swim_Idle_LoopF'] = 1;
-    else if (s.sit || s.drive) target[s.drive ? 'Driving_LoopF' : 'Sitting_Idle_LoopF'] = 1;
+    else if (s.sit || s.drive) target[s.drive ? 'Driving_LoopF' : s.sitTalk ? 'Sitting_Talking_LoopF' : 'Sitting_Idle_LoopF'] = 1;
     else if (s.kneel) target.Fixing_KneelingF = 1;
     else if (s.dance) target.Dance_LoopF = 1;
     else if (s.cower) target.Crouch_Idle_LoopF = 1;
@@ -399,7 +399,8 @@ export function animHuman(h, dt, s) {
       const aiming = s.aim || s.punch > 0 || s.wave || (h.gun.visible && h.look.armed !== false);
       if (s.aim) { upperName = s.twoHand ? 'Pistol_Aim_Neutral' : 'Pistol_Aim_Neutral'; upperW = 1; }
       else if (s.punch > 0) { upperName = h.punchClip || 'Punch_Cross'; upperW = 1; }
-      else if (s.wave) { upperName = 'Idle_Talking_Loop'; upperW = 1; }
+      else if (s.wave || s.talk) { upperName = 'Idle_Talking_Loop'; upperW = 1; }
+      else if (s.interact) { upperName = 'Interact'; upperW = 1; }
       else if (h.gun.visible && sp < 3) { upperName = 'Pistol_Idle_Loop'; upperW = 0.8; }
       for (let i = 0; i < 4; i++) {
         if (!lw[i]) continue;
@@ -454,6 +455,23 @@ export function animHuman(h, dt, s) {
   }
   syncGun(h, s);
   if (s.aim && s.twoHand && !s.dead && h.gun.visible && h.bones.hand_l) twoHandIK(h);
+  // scripted arm poses (eating, newspaper, traffic signals): s.ik = [{ side:'l'|'r', p:[x,y,z], rel:'root'|'chest' }]
+  if (s.ik && !s.dead) for (const k of s.ik) armIK(h, k.side, k.p, k.rel);
+  if (s.headDown && (h.bones.Head || h.bones.head)) (h.bones.Head || h.bones.head).rotateX(s.headDown);
+}
+// generic two-bone arm IK to a point given in character space (root) or relative to the chest
+export function armIK(h, side, p, rel = 'root') {
+  const A = h.bones['upperarm_' + side], B = h.bones['lowerarm_' + side], C = h.bones['hand_' + side]; if (!A || !B || !C) return;
+  h.root.updateMatrixWorld(true);
+  if (rel === 'chest' && h.bones.spine_03) { h.bones.spine_03.getWorldPosition(_t); _a.set(p[0], p[1], p[2]).applyQuaternion(h.root.quaternion).multiplyScalar(h.root.scale.x); _t.add(_a); }
+  else h.root.localToWorld(_t.set(p[0], p[1], p[2]));
+  A.getWorldPosition(_a); B.getWorldPosition(_b); C.getWorldPosition(_c);
+  const l1 = _a.distanceTo(_b), l2 = _b.distanceTo(_c); const d = THREE.MathUtils.clamp(_a.distanceTo(_t), Math.abs(l1 - l2) + 1e-3, l1 + l2 - 1e-3);
+  const cur = _u.subVectors(_a, _b).angleTo(_w2.subVectors(_c, _b));
+  const want = Math.acos(THREE.MathUtils.clamp((l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2), -1, 1));
+  _n.crossVectors(_u.subVectors(_c, _b), _w2.subVectors(_a, _b)); if (_n.lengthSq() < 1e-8) _n.set(1, 0, 0); _n.normalize();
+  _q1.setFromAxisAngle(_n, cur - want); rotWorld(B, _q1);
+  C.getWorldPosition(_c); _q1.setFromUnitVectors(_u.subVectors(_c, _a).normalize(), _w2.subVectors(_t, _a).normalize()); rotWorld(A, _q1);
 }
 // two-bone IK: put the left hand on the long gun's foregrip (proper two-handed stance)
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _t = new THREE.Vector3(), _n = new THREE.Vector3(), _u = new THREE.Vector3(), _w2 = new THREE.Vector3();

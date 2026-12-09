@@ -23,17 +23,19 @@ function codeToState(code, precip, cloud, wind) {
   if (precip > 0) rain = Math.max(rain, clamp(precip / 6, 0.2, 1));
   return { rain, fog, storm, cloud: clamp((cloud ?? 40) / 100, 0, 1), wind: clamp((wind ?? 10) / 50, 0, 1) };
 }
-const LABEL = () => W.storm > 0.5 ? 'Toofan · bijli' : W.rain > 0.65 ? 'Tez barish' : W.rain > 0.3 ? 'Barish' : W.rain > 0.08 ? 'Halki boondabaandi' : W.fog > 0.5 ? 'Kohra' : W.cloud > 0.65 ? 'Baadal' : 'Saaf mausam';
+const LABEL = () => (W.storm > 0.5 ? 'Toofan · bijli' : W.rain > 0.65 ? 'Tez barish' : W.rain > 0.3 ? 'Barish' : W.rain > 0.08 ? 'Halki boondabaandi' : W.fog > 0.5 ? 'Kohra' : W.cloud > 0.65 ? 'Baadal' : 'Saaf mausam') + (W.cold ? ' · Thand' : '');
 
 export const Weather = {
   state: W,
   async fetchLive() {
     try {
-      const u = 'https://api.open-meteo.com/v1/forecast?latitude=28.61&longitude=77.23&current=weather_code,precipitation,cloud_cover,wind_speed_10m,temperature_2m&timezone=Asia%2FKolkata';
+      const u = 'https://api.open-meteo.com/v1/forecast?latitude=28.61&longitude=77.23&current=weather_code,precipitation,cloud_cover,wind_speed_10m,temperature_2m,relative_humidity_2m,visibility&timezone=Asia%2FKolkata';
       const r = await fetch(u); if (!r.ok) throw new Error(r.status);
       const j = await r.json(); const c = j.current || {};
       const s = codeToState(c.weather_code, c.precipitation, c.cloud_cover, c.wind_speed_10m);
-      W.live = { temp: c.temperature_2m, code: c.weather_code, at: Date.now() };
+      W.live = { temp: c.temperature_2m, code: c.weather_code, hum: c.relative_humidity_2m, vis: c.visibility, at: Date.now() };
+      // Dilli winter smog/kohra: low visibility from the API -> fog
+      if (c.visibility != null && c.visibility < 6000) s.fog = Math.max(s.fog || 0, Math.min(0.85, 1 - c.visibility / 6000));
       if ((G.settings.weather || 'live') === 'live') { Object.assign(target, s); W.storm = s.storm; W.rain = s.rain * 0.8; W.cloud = s.cloud; W.fog = s.fog; W.wet = s.rain > 0.1 ? 0.8 : 0; }
       G.ui?.toast(`Live mausam (Dilli): ${Math.round(c.temperature_2m)}°C · ${LABEL()}`, 'ok');
     } catch (e) { W.live = null; }
@@ -83,7 +85,12 @@ export const Weather = {
       target.wind = 0.1 + Math.random() * 0.5 + target.rain * 0.3;
     }
     const k = Math.min(1, dt * 0.08);
-    W.rain += (target.rain - W.rain) * k; W.cloud += (target.cloud - W.cloud) * k; W.fog += (target.fog - W.fog) * k; W.wind += (target.wind - W.wind) * k;
+    // winter: thand mornings/late nights get kohra (game clock), scaled by live temp
+    const m = new Date().getMonth(), wint = m === 11 || m <= 1, cold = W.live ? W.live.temp < 16 : wint;
+    const hr = G.clock / 60, coldFog = mode !== 'net' && mode !== 'clear' && cold && (hr < 9.5 || hr > 22.5) ? (hr < 7.5 || hr > 23.5 ? 0.62 : 0.42) : 0;
+    W.cold = cold;
+    const tf = Math.max(target.fog, coldFog);
+    W.rain += (target.rain - W.rain) * k; W.cloud += (target.cloud - W.cloud) * k; W.fog += (tf - W.fog) * k; W.wind += (target.wind - W.wind) * k;
     // road wetness: gets wet fast in rain, dries slowly
     W.wet = clamp(W.wet + (W.rain > 0.08 ? dt * 0.05 * W.rain : -dt * 0.004), 0, 1);
     W.label = LABEL();

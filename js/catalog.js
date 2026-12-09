@@ -217,6 +217,27 @@ const L = [
   ['vip_scorpio', 'suv', 'VIP Convoy Skorpio (Escort)', 165, { len: 4.66, wid: 1.92, h: 1.86, colors: [WHITE], siren: 'police', stripe: '#1f4fbf', govt: true }],
   ['super_huracan', 'super', 'Lamborgaadi Huraakan', 325, { colors: ['#8fd10f', '#f2b01f', '#e8e8e8', '#3a3a3e'] }],
   ['sports_gtr', 'sports', 'Nisaan GT-Aar (Godzilla)', 315, { colors: [WHITE, '#a8a8ae', '#2a2a2a', '#1f3f8a'] }],
+  // ---------------- IBD3D-style garage (cars & bikes popular in Indian Bike Driving 3D)
+  ['sedan_rolls', 'sedan', 'Rolls-Raaj Ghost', 250, { len: 5.55, wid: 1.98, h: 1.57, acc: 15, hp: 140, colors: [BLACK, WHITE, '#3a2030', SILVER] }],
+  ['sedan_audi', 'sedan', 'Audee A-Six', 245, { len: 4.94, wid: 1.89, h: 1.46, acc: 16, colors: [WHITE, BLACK, SILVER, '#1f2f4a'] }],
+  ['sedan_amg', 'sedan', 'Mersedes AMG GT-63', 300, { len: 5.05, wid: 1.95, h: 1.45, acc: 21, colors: [BLACK, '#5a5e64', WHITE] }],
+  ['suv_endeavour', 'suv', 'Phord Endevar', 185, { len: 4.9, wid: 1.86, h: 1.84, hp: 180, colors: [WHITE, BLACK, '#4a4a4e'] }],
+  ['suv_legender', 'suv', 'Toyoda Fortunar Legendar', 195, { len: 4.8, wid: 1.86, h: 1.84, hp: 185, colors: [WHITE, BLACK] }],
+  ['suv_rangerover', 'suv', 'Range Rovar Vogue', 230, { len: 5.0, wid: 2.0, h: 1.87, hp: 200, colors: [BLACK, WHITE, '#3a3e44'] }],
+  ['suv_hummer', 'suv', 'Hammar H2', 180, { len: 5.17, wid: 2.06, h: 2.0, hp: 240, acc: 12, colors: ['#f2c200', BLACK, '#5a5a3a', WHITE] }],
+  ['super_bugatti', 'super', 'Bugaati Shiron', 400, { len: 4.54, wid: 2.04, h: 1.21, acc: 30, colors: ['#1a2a5a', BLACK, '#2a4ad0'] }],
+  ['super_koenig', 'super', 'Koenigsegh Jeskoo', 400, { len: 4.61, wid: 2.06, h: 1.21, acc: 30, colors: [WHITE, '#f2a01f', '#c01010'] }],
+  ['super_mclaren', 'super', 'MakLaren P-One', 350, { len: 4.59, wid: 1.95, h: 1.19, acc: 27, colors: ['#f26a1f', '#e8e8e8', '#1a1a1a'] }],
+  ['super_aventador', 'super', 'Lamborgaadi Aventadaar', 350, { len: 4.8, wid: 2.03, h: 1.14, acc: 27, colors: ['#f2b01f', '#2a8a2a', '#d01a1a', WHITE] }],
+  ['bike_h2r', 'bike', 'Kawaaki Ninja H2-Aar', 400, { colors: ['#2a2a2e', '#3a8a2a'], fairing: true, stripe: '#c0c0c0', hp: 160, acc: 30 }],
+  ['bike_diavel', 'bike', 'Dukaati Diavil', 270, { colors: ['#b01818', BLACK], hp: 120, acc: 24 }],
+  ['bike_benelli', 'bike', 'Benali TNT 600', 230, { colors: ['#2a7a3a', '#c01818', WHITE], hp: 90 }],
+  ['bike_vmax', 'bike', 'Yamaho V-Max', 260, { colors: [BLACK, '#4a4a4e'], len: 2.4, hp: 130, acc: 26 }],
+  ['bike_fz10', 'bike', 'Yamaho FZ-Das', 250, { colors: ['#1f3f8a', BLACK, '#808080'], hp: 110 }],
+  ['bike_duke1290', 'bike', 'Kayteem Dyuk 1290 Super', 280, { colors: ['#f26a1f', BLACK], hp: 120, acc: 26 }],
+  ['bike_duke200', 'bike', 'Kayteem Dyuk 200', 140, { colors: ['#f26a1f', WHITE], hp: 70 }],
+  ['bike_rs200', 'bike', 'Bajrang Pulsur RS200', 160, { colors: ['#c01818', '#1a3a8a', BLACK], fairing: true, hp: 75 }],
+  ['bike_supersplendor', 'bike', 'Veer Super Splendid 125', 100, { colors: [BLACK, RED, '#2a4a8a'], hp: 55 }],
 ];
 
 export const CATALOG = {};
