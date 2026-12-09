@@ -337,10 +337,22 @@ async function build() {
   }
 }
 let startMode = 'story';
-$('btn-start').addEventListener('click', () => { Audio.start(); startMode = 'story'; if (!built) build(); });
-$('btn-free')?.addEventListener('click', () => { Audio.start(); startMode = 'free'; if (!built) build(); });
-$('btn-online')?.addEventListener('click', () => { Audio.start(); startMode = 'online'; if (!built) build(); });
+// Browser "native" mode: fullscreen (hides the URL/address bar) + landscape lock on the first tap.
+// Must run inside the click handler (user gesture). iPhone Safari has no Fullscreen API, so there the
+// CSS rotation from orient.js plus "Add to Home Screen" (manifest: fullscreen/landscape) is the fallback.
+async function goNative() {
+  if (G.native) return;
+  const el = document.documentElement;
+  try { if (!document.fullscreenElement) await (el.requestFullscreen?.({ navigationUI: 'hide' }) || el.webkitRequestFullscreen?.()); } catch (e) { }
+  try { await screen.orientation?.lock?.('landscape'); } catch (e) { }
+  setTimeout(() => { Orient.update(); resize(); }, 250);
+}
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && G.mode === 'play' && matchMedia('(pointer:coarse)').matches) $('fs-btn')?.classList.remove('hidden'); else $('fs-btn')?.classList.add('hidden'); });
+$('btn-start').addEventListener('click', () => { goNative(); Audio.start(); startMode = 'story'; if (!built) build(); });
+$('btn-free')?.addEventListener('click', () => { goNative(); Audio.start(); startMode = 'free'; if (!built) build(); });
+$('btn-online')?.addEventListener('click', () => { goNative(); Audio.start(); startMode = 'online'; if (!built) build(); });
 if (new URLSearchParams(location.search).get('room')) startMode = 'online';
+$('fs-btn')?.addEventListener('click', () => goNative());
 $('btn-howto').addEventListener('click', () => $('howto').classList.toggle('hidden'));
 
 // ------------------------------------------------------------------ main loop
