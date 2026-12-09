@@ -185,7 +185,7 @@ export class Vehicle {
   kill(silent = false) {
     if (this.dead) return; this.dead = true; this.hp = 0; this.speed *= 0.3;
     if (!silent) G.fx?.explode(this.pos.x, this.pos.y + 0.8, this.pos.z, this);
-    for (const m of this.paints || []) m.material = Array.isArray(m.material) ? [CM.burnt, CM.burntGlass] : CM.burnt;
+    for (const m of this.paints || []) m.material = Array.isArray(m.material) ? m.material.map((_, i) => i === 1 ? CM.burntGlass : CM.burnt) : CM.burnt;
     for (const m of this.glasses || []) if (!Array.isArray(m.material)) m.material = CM.burntGlass;
     if (this.siren) this.siren.visible = false;
   }

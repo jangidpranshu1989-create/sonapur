@@ -166,16 +166,16 @@ function updateCamera(dt) {
     return;
   }
   if (v) {
-    if (lookIdle > 1.2 && Math.abs(v.speed) > 2) { const want = v.speed < -1 ? v.heading + Math.PI : v.heading; G.camYaw += angDiff(G.camYaw, want) * Math.min(1, dt * 2.2); G.camPitch += (0.2 - G.camPitch) * Math.min(1, dt * 1.5); }
+    if (lookIdle > 1.2 && Math.abs(v.speed) > 2) { const want = v.speed < -1 ? v.heading + Math.PI : v.heading; G.camYaw += angDiff(G.camYaw, want) * Math.min(1, dt * 2.2); G.camPitch += (0.12 - G.camPitch) * Math.min(1, dt * 1.5); }
   } else if (G.player.anim.speed > 1 && lookIdle > 2.5 && !(PlayerCtl.aimT > 0)) {
     G.camYaw += angDiff(G.camYaw, P.heading) * Math.min(1, dt * 0.8);
   }
-  const want = v ? (G.settings.cam === 1 ? 5.2 + v.spec.len * 0.3 : 8.5 + v.spec.len * 0.4) + Math.min(4, Math.abs(v.speed) * 0.08) : (PlayerCtl.aimT > 0 && P.weapon !== 'fists' ? 3.8 : 5.2);
+  const want = v ? (G.settings.cam === 1 ? 3.4 + v.spec.len * 0.3 : 4.4 + v.spec.len * 0.4) + Math.min(3, Math.abs(v.speed) * 0.06) : (PlayerCtl.aimT > 0 && P.weapon !== 'fists' ? 3.8 : 5.2);
   camDist += (want - camDist) * Math.min(1, dt * 4);
   const fx = Math.sin(G.camYaw), fz = Math.cos(G.camYaw);
   const side = (!v && PlayerCtl.aimT > 0 && P.weapon !== 'fists') ? 0.9 : 0;
   const lx = tgt.x - fz * side, lz = tgt.z + fx * side;
-  const ly = tgt.y + (v ? 1.8 : 1.55);
+  const ly = tgt.y + (v ? Math.max(1.3, Math.min(2.6, v.spec.h * 0.85)) : 1.55);
   const cp = Math.cos(G.camPitch), sp = Math.sin(G.camPitch);
   let dx = -fx * cp, dy = sp, dz = -fz * cp;
   // collision
@@ -186,7 +186,7 @@ function updateCamera(dt) {
   if (G.shake > 0) { const s = G.shake * 0.35; px += (Math.random() - 0.5) * s; py += (Math.random() - 0.5) * s; pz += (Math.random() - 0.5) * s; G.shake = Math.max(0, G.shake - dt * 2.2); }
   camPos.set(px, py, pz); camera.position.copy(camPos);
   camLook.set(lx + fx * 2, ly + (v ? 0 : -0.1) - Math.max(0, G.camPitch - 0.6) * 0.6, lz + fz * 2); camera.lookAt(camLook);
-  if (v) { const fov = (Orient.w < Orient.h ? 78 : 62) + Math.min(14, Math.abs(v.speed) * 0.25); if (Math.abs(camera.fov - fov) > 0.2) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); } }
+  if (v) { const fov = (Orient.w < Orient.h ? 74 : 56) + Math.min(14, Math.abs(v.speed) * 0.25); if (Math.abs(camera.fov - fov) > 0.2) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); } }
   else { const fov = Orient.w < Orient.h ? 78 : 62; if (Math.abs(camera.fov - fov) > 0.2) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); } }
 }
 
