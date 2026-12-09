@@ -55,12 +55,12 @@ export const PlayerCtl = {
     let wx = fx * my + rx * mx, wz = fz * my + rz * mx; const wl = Math.hypot(wx, wz) || 1; wx /= wl; wz /= wl;
     if (!canAct) { mx = my = 0; }
     const sprint = canAct && (Input.held.sprint) && G.stamina > 2 && mag > 0.5;
-    const maxStam = 100 + G.skills.stamina;
-    if (sprint) { G.stamina -= dt * 14 * (1 - G.skills.stamina / 200); G.skills.stamina = Math.min(100, G.skills.stamina + dt * 0.05); }
+    const fat = G.l5?.fat || 0; const maxStam = (100 + G.skills.stamina) * (1 - Math.max(0, fat - 0.25) * 0.6); P.sprinting = sprint;
+    if (sprint) { G.stamina -= dt * 14 * (1 - G.skills.stamina / 200) * (1 + fat * 0.8); G.skills.stamina = Math.min(100, G.skills.stamina + dt * 0.05); }
     else G.stamina = Math.min(maxStam, G.stamina + dt * 18);
     // analog gait: walk 0.9-2 m/s, jog ~4.3, sprint ~6.6; heavy guns slow you; sharp turns at speed bleed momentum
     let sp = mag < 0.05 ? 0 : mag < 0.6 ? 0.9 + mag * 1.9 : 3.2 + (mag - 0.6) * 2.75;
-    if (sprint) sp = 6.6 * (0.9 + G.skills.stamina / 1000);
+    if (sprint) sp = 6.6 * (0.9 + G.skills.stamina / 1000) * (1 - Math.max(0, fat - 0.3) * 0.35);
     if (P.weapon === 'rifle' || P.weapon === 'shotgun') sp *= 0.92;
     if (mag > 0.05) { const turn = Math.abs(angDiff(P.heading, Math.atan2(wx, wz))); if (turn > 1.6 && P.anim.speed > 3) sp *= 0.45; }
     P.accel = sp > P.anim.speed ? (sprint ? 6 : 8) : 10; P.turnRate = sprint ? 6 : 9;

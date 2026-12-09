@@ -194,7 +194,9 @@ export function buildCar(type, s, color, LIGHT_MAT, TAIL_MAT, SIREN) {
     if (s.decal) for (const sx of [-1, 1]) { const d = add(new THREE.PlaneGeometry(s.len * 0.42, 0.34).rotateY(sx * Math.PI / 2).translate(sx * (s.wid / 2 + 0.02), 1.15, -s.len * 0.08), decalMat(s.decal, s.stripe || '#c8202a'), false); d.renderOrder = 1; }
     if (s.roofSign) add(RB(0.5, 0.16, 0.28, 0, s.h + 0.08, -0.05 * s.len, 0.03), paintMat('#ffd60a'));
     if (s.beacon) add(new THREE.SphereGeometry(0.09, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(0.25, s.h, 0.05 * s.len), SIREN.red, false);
-    if (s.offroad) { add(RB(0.7, 0.7, 0.22, 0, 1.05, -s.len / 2 - 0.12, 0.2), CM.rubber); }
+    if (s.offroad) { add(RB(0.7, 0.7, 0.22, 0, 1.05, -s.len / 2 - 0.12, 0.2), CM.rubber); add(RB(s.wid * 0.9, 0.08, 0.12, 0, 0.55, s.len / 2 + 0.06, 0.03), CM.trim); for (const sx of [-1, 1]) add(RB(0.08, 0.06, s.len * 0.5, sx * (s.wid / 2 + 0.04), 0.42, 0, 0.02), CM.trim, false); }
+    if (s.snorkel) { add(new THREE.CylinderGeometry(0.05, 0.05, 1.0, 8).translate(s.wid / 2 + 0.05, s.h - 0.35, s.len * 0.22), CM.trim, false); add(RB(0.14, 0.12, 0.2, s.wid / 2 + 0.05, s.h + 0.12, s.len * 0.22, 0.03), CM.trim, false); add(RB(s.wid * 0.8, 0.05, s.len * 0.4, 0, s.h + 0.1, -s.len * 0.1, 0.02), CM.trim); }
+    if (s.beacon) { add(new THREE.CylinderGeometry(0.1, 0.12, 0.12, 12).translate(0.32, s.h + 0.06, 0.05 * s.len), CM.chrome, false); }
     if (base === 'sports') { const sy = pl(PROF.sports.belt, -0.92); add(RB(s.wid * 0.86, 0.04, 0.3, 0, sy + 0.18, -s.len / 2 + 0.22, 0.02), CM.trim); for (const sx of [-0.3, 0.3]) add(RB(0.04, 0.2, 0.08, sx * s.wid, sy + 0.08, -s.len / 2 + 0.24, 0.01), CM.trim, false); }
     if (base === 'army') { add(RB(s.wid * 0.9, 0.06, s.len * 0.45, 0, s.h + 0.02, -s.len * 0.2, 0.03), paintMat('#3a4218')); }
     for (const z of [g.wz, -g.wz]) for (const sx of [-1, 1]) { const w = makeWheel(g.wr, 0.2 + s.wid * 0.025, sx, base === 'van' || base === 'army' || base === 'taxi'); w.position.set(sx * (s.wid / 2 - 0.14), g.wr, z); w.userData.front = z > 0; w.userData.r = g.wr; grp.add(w); wheels.push(w); }
@@ -356,6 +358,34 @@ function buildTruck({ s, color, body, add, paints, glasses, wheels, LIGHT_MAT, T
   const bedL = L - cabL - 0.15, bedZ = -L / 2 + bedL / 2;
   if (s.tanker) { const tk = add(new THREE.CylinderGeometry(W * 0.48, W * 0.48, bedL * 0.96, 18).rotateX(Math.PI / 2).scale(1, 0.9, 1).translate(0, 1.0 + W * 0.43, bedZ), paintMat(s.tanker)); paints.push(tk); add(RB(W * 0.5, 0.1, 0.5, 0, 2.15, bedZ, 0.03), CM.trim); }
   else if (s.container) { paints.push(add(RB(W, 2.6, bedL, 0, 2.3, bedZ, 0.04), paintMat(s.colors[(Math.random() * s.colors.length) | 0] || '#2a6ab8'))); for (let z = -bedL / 2 + 0.5; z < bedL / 2; z += 0.6) for (const sx of [-1, 1]) add(RB(0.03, 2.5, 0.08, sx * (W / 2 + 0.01), 2.3, bedZ + z, 0.01), CM.trim, false); }
+  else if (s.mixer) {
+    const drum = new THREE.LatheGeometry([[0.15, -bedL * 0.48], [0.85, -bedL * 0.3], [W * 0.52, 0], [W * 0.5, bedL * 0.2], [0.55, bedL * 0.42], [0.3, bedL * 0.48]].map(([r, y]) => new THREE.Vector2(r, y)), 20);
+    const d = add(drum.rotateX(Math.PI / 2 + 0.22).translate(0, 2.05, bedZ), paintMat(s.colors[1] || '#f2f2ee')); paints.push(d); d.userData.spin = true;
+    for (let i = 0; i < 5; i++) add(new THREE.TorusGeometry(W * 0.5, 0.035, 5, 20).rotateX(0.22).translate(0, 2.05 + (i - 2) * 0.18 * 0.22, bedZ + (i - 2) * bedL * 0.16), paintMat('#c8202a'), false);
+    add(RB(0.5, 0.5, 0.6, 0, 2.2, -L / 2 + 0.2, 0.1), CM.trim); add(RB(0.3, 0.06, 1.2, 0, 1.6, -L / 2 - 0.3, 0.02).rotateX(0.5), CM.chrome, false);
+    add(new THREE.CylinderGeometry(0.4, 0.4, 0.7, 12).translate(-W * 0.3, 2.9, L / 2 - cabL - 0.4), paintMat('#e8e8e8'));
+  }
+  else if (s.flatbed) {
+    paints.push(add(RB(W, 0.16, bedL * 1.05, 0, 1.35, bedZ - 0.1, 0.03).rotateX(-0.04), paintMat('#3a3a3e')));
+    for (const sx of [-1, 1]) add(RB(0.06, 0.16, bedL, sx * W / 2, 1.5, bedZ, 0.02), pm, false);
+    add(RB(0.5, 0.4, 0.4, 0, 1.6, L / 2 - cabL - 0.3, 0.06), CM.trim); add(RB(0.08, 0.08, 2.2, 0, 1.3, -L / 2 - 0.4, 0.02), CM.chrome, false);
+    if (s.colors) add(RB(W * 0.75, 0.35, 0.3, 0, 2.55, cabZ, 0.08), paintMat('#ff9a1a'), false);
+  }
+  else if (s.crane) {
+    add(RB(W, 0.5, bedL, 0, 1.2, bedZ, 0.05), pm); const t = new THREE.Group(); t.position.set(0, 1.5, bedZ - bedL * 0.25); body.add(t);
+    const tm = (g, m) => { const o = new THREE.Mesh(g, m); o.castShadow = true; t.add(o); return o; };
+    tm(new THREE.CylinderGeometry(0.7, 0.8, 0.4, 14), CM.trim); tm(RB(1.2, 1.0, 1.4, 0.5, 0.7, 0, 0.1), pm); tm(RB(0.5, 0.6, 0.6, -0.4, 0.8, 0.3, 0.05), CM.glass);
+    const boom = new THREE.Group(); boom.position.set(0, 1.0, 0); boom.rotation.x = -0.75; t.add(boom);
+    for (const [w, l, y] of [[0.55, 6.5, 0], [0.42, 5.2, 0.05], [0.3, 4.2, 0.08]]) { const b = new THREE.Mesh(RB(w, w, l, 0, y, l / 2, 0.03), paintMat('#f2c80f')); b.castShadow = true; boom.add(b); }
+    const hook = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 4, 4).translate(0, -2, 0), CM.trim); hook.position.set(0, 0, 6.4); boom.add(hook);
+    for (const sx of [-1, 1]) add(RB(0.18, 0.18, 1.6, sx * (W / 2 + 0.5), 0.9, bedZ, 0.03).rotateY(0), paintMat('#f2c80f'), false);
+  }
+  else if (s.vajra) {
+    paints.push(add(RB(W, H - 0.9, bedL + cabL * 0.4, 0, 0.9 + (H - 0.9) / 2, bedZ + cabL * 0.2, 0.12, 3), pm));
+    const gr = []; for (const sx of [-1, 1]) { for (let z = -bedL / 2 + 0.5; z < bedL / 2; z += 1.1) { gr.push(RB(0.03, 0.55, 0.8, sx * (W / 2 + 0.01), H - 0.8, bedZ + z, 0.01)); for (let k = 0; k < 4; k++) gr.push(RB(0.05, 0.03, 0.8, sx * (W / 2 + 0.03), H - 1.0 + k * 0.14, bedZ + z, 0.01)); } }
+    add(merge(gr), CM.trim, false); add(new THREE.CylinderGeometry(0.22, 0.28, 0.4, 10).translate(0, H + 0.2, bedZ + bedL * 0.25), CM.trim); add(new THREE.CylinderGeometry(0.06, 0.06, 1.4, 8).rotateX(Math.PI / 2).translate(0, H + 0.35, bedZ + bedL * 0.25 + 0.7), CM.chrome, false);
+    for (const sx of [-1, 1]) add(new THREE.PlaneGeometry(2.6, 0.4).rotateY(sx * Math.PI / 2).translate(sx * (W / 2 + 0.03), 1.4, bedZ), decalMat('DELHI POLICE', '#ffffff'), false);
+  }
   else if (s.tipper) { paints.push(add(RB(W, 1.1, bedL, 0, 1.55, bedZ, 0.05), pm)); add(RB(W * 0.92, 0.5, bedL * 0.94, 0, 1.95, bedZ, 0.2), paintMat('#7a5a3a')); }
   else if (s.box) { paints.push(add(RB(W, H - 1.0, bedL, 0, 1.0 + (H - 1.0) / 2, bedZ, 0.06), paintMat(s.box))); }
   else if (s.covered) { paints.push(add(RB(W, 1.0, bedL, 0, 1.4, bedZ, 0.04), pm)); const cv = add(new THREE.CylinderGeometry(W / 2, W / 2, bedL, 14, 1, true, -Math.PI / 2, Math.PI).rotateZ(0).rotateX(Math.PI / 2).translate(0, 1.9, bedZ), paintMat(typeof s.covered === 'string' ? s.covered : '#3a5a3a')); cv.material.side = THREE.DoubleSide; }
@@ -394,7 +424,10 @@ function buildTempo({ s, color, body, add, paints, glasses, wheels, LIGHT_MAT, T
   for (const z of [L / 2 - cabL * 0.55, -L / 2 + 0.8]) for (const sx of [-1, 1]) { const w = makeWheel(wr, 0.18, sx, true); w.position.set(sx * (W / 2 - 0.15), wr, z); w.userData.front = z > 0; w.userData.r = wr; grp.add(w); wheels.push(w); }
 }
 // ------------------------------------------------------------------ tractor (+ optional trolley)
-function buildTractor({ s, color, body, add, paints, wheels, LIGHT_MAT, TAIL_MAT, grp }) {
+function buildTractor(ctx) {
+  const { s, color, body, add, paints, wheels, LIGHT_MAT, TAIL_MAT, grp } = ctx;
+  if (s.jcb) return buildJCB(ctx);
+  if (s.roller) return buildRoller(ctx);
   const W = s.wid, Lt = 3.4; const pm = paintMat(color); const off = s.trolley ? (s.len - Lt) / 2 : 0;
   paints.push(add(RB(0.8, 0.75, 1.7, 0, 1.0, off + 0.65, 0.12, 3), pm)); // bonnet
   add(RB(0.82, 0.2, 0.05, 0, 0.85, off + 1.5, 0.02), CM.chrome, false);
@@ -414,6 +447,39 @@ function buildTractor({ s, color, body, add, paints, wheels, LIGHT_MAT, TAIL_MAT
   }
 }
 
+function buildJCB({ s, color, body, add, paints, glasses, wheels, LIGHT_MAT, TAIL_MAT, grp }) {
+  const W = s.wid, L = s.len; const pm = paintMat(color);
+  paints.push(add(RB(1.4, 0.9, 2.6, 0, 1.25, 0.6, 0.15, 3), pm)); // engine/body
+  paints.push(add(RB(W * 0.9, 0.35, 3.2, 0, 0.85, 0, 0.06), pm));
+  const cab = add(RB(1.3, 1.3, 1.3, 0, 2.3, -0.5, 0.06), CM.glass); glasses.push(cab);
+  for (const [x, z] of [[-0.62, 0.12], [0.62, 0.12], [-0.62, -1.12], [0.62, -1.12]]) add(RB(0.06, 1.3, 0.06, x, 2.3, z - 0.5 + 0.5, 0.01), pm, false);
+  paints.push(add(RB(1.45, 0.1, 1.45, 0, 3.0, -0.5, 0.03), pm));
+  // front loader arms + bucket
+  for (const sx of [-1, 1]) add(RB(0.14, 0.2, 2.1, sx * 0.95, 1.4, 1.9, 0.03).rotateX(0.18), pm);
+  add(RB(W, 0.9, 0.7, 0, 0.6, 3.0, 0.08), CM.trim); add(RB(W * 1.02, 0.08, 0.5, 0, 0.18, 3.25, 0.02), CM.chrome, false);
+  // backhoe
+  const arm = new THREE.Group(); arm.position.set(0, 1.4, -1.6); arm.rotation.x = 0.55; body.add(arm);
+  const am = (g, m) => { const o = new THREE.Mesh(g, m); o.castShadow = true; arm.add(o); return o; };
+  am(RB(0.28, 0.32, 2.4, 0, 0.6, -1.1, 0.05), pm); const a2 = new THREE.Group(); a2.position.set(0, 0.6, -2.3); a2.rotation.x = -1.6; arm.add(a2);
+  const b2 = new THREE.Mesh(RB(0.22, 0.26, 1.8, 0, 0, -0.9, 0.04), pm); b2.castShadow = true; a2.add(b2);
+  const bk = new THREE.Mesh(RB(0.6, 0.5, 0.4, 0, -0.1, -1.85, 0.06), CM.trim); a2.add(bk);
+  for (const sx of [-1, 1]) add(RB(0.18, 0.8, 0.18, sx * 1.15, 0.5, -1.7, 0.03), pm); // stabilisers
+  add(RB(0.6, 0.12, 0.03, 0, 1.0, 3.38, 0.01), plateMat(s), false);
+  for (const sx of [-1, 1]) { add(RB(0.14, 0.12, 0.05, sx * 0.5, 2.85, 0.16, 0.03), LIGHT_MAT, false); add(RB(0.1, 0.1, 0.04, sx * 0.6, 1.2, -1.6, 0.02), TAIL_MAT, false); }
+  for (const [z, r, f] of [[1.25, 0.55, true], [-0.95, 0.78, false]]) for (const sx of [-1, 1]) { const w = makeWheel(r, 0.42, sx, true); w.position.set(sx * (W / 2 - 0.25), r, z); w.userData.front = f; w.userData.r = r; grp.add(w); wheels.push(w); }
+}
+function buildRoller({ s, color, body, add, paints, wheels, LIGHT_MAT, TAIL_MAT, grp }) {
+  const W = s.wid, L = s.len; const pm = paintMat(color);
+  paints.push(add(RB(1.4, 1.1, 2.2, 0, 1.3, -0.6, 0.12, 3), pm));
+  paints.push(add(RB(W * 1.05, 0.25, 1.0, 0, 1.55, 1.4, 0.05), pm)); // drum yoke
+  add(RB(0.7, 0.14, 0.6, 0, 2.0, -0.4, 0.05), CM.seat); add(new THREE.TorusGeometry(0.2, 0.025, 6, 16).rotateX(-1.0).translate(0, 2.35, 0.1), CM.trim, false);
+  for (const [x, z] of [[-0.75, 0.4], [0.75, 0.4], [-0.75, -1.4], [0.75, -1.4]]) add(RB(0.06, 1.1, 0.06, x, 2.45, z, 0.01), CM.trim, false);
+  paints.push(add(RB(1.8, 0.08, 2.2, 0, 3.0, -0.5, 0.03), pm));
+  const drum = makeWheel(0.72, W * 0.95, 1, true); drum.position.set(W * 0.47, 0.72, 1.4); drum.userData.front = true; drum.userData.r = 0.72; grp.add(drum); wheels.push(drum);
+  const d2 = makeWheel(0.72, 0.01, -1, true); d2.position.set(-W * 0.47, 0.72, 1.4); d2.visible = false; d2.userData.front = true; d2.userData.r = 0.72; grp.add(d2); wheels.push(d2);
+  for (const sx of [-1, 1]) { const w = makeWheel(0.62, 0.5, sx, true); w.position.set(sx * (W / 2 - 0.2), 0.62, -1.3); w.userData.r = 0.62; grp.add(w); wheels.push(w); add(RB(0.1, 0.1, 0.04, sx * 0.5, 1.2, -1.75, 0.02), TAIL_MAT, false); }
+  add(RB(0.2, 0.14, 0.06, 0, 1.7, 1.95, 0.04), LIGHT_MAT, false);
+}
 function buildRickshaw(s, color, body, add, paints, wheels, LIGHT_MAT, TAIL_MAT, grp) {
   const W = s.wid, L = s.len, H = s.h; const pm = paintMat(s.top || color), green = paintMat(color);
   // floor tub + rear body
@@ -455,6 +521,8 @@ function buildBus(s, color, body, add, paints, glasses, wheels, LIGHT_MAT, TAIL_
   add(RB(W * 0.9, 1.3, 0.05, 0, 2.15, L / 2 - 0.0, 0.03), CM.glass, false);
   add(RB(W * 0.7, 0.3, 0.05, 0, 2.95, L / 2 + 0.01, 0.02), CM.trim, false); // destination board
   add(new THREE.PlaneGeometry(W * 0.66, 0.26).translate(0, 2.95, L / 2 + 0.04), busBoard(s), false);
+  if (s.dd) { paints.push(add(RB(W * 0.995, 0.35, L * 0.998, 0, 2.98, 0, 0.04), cream)); const g2 = add(RB(W * 0.98, 0.85, L * 0.97, 0, 3.55, 0, 0.06), CM.glass); glasses.push(g2); const p2 = []; for (let z = -L / 2 + 0.6; z < L / 2 - 0.4; z += 1.25) for (const sx of [-1, 1]) p2.push(RB(0.04, 0.85, 0.12, sx * W * 0.495, 3.55, z, 0.01)); add(merge(p2), pm, false); for (const sx of [-1, 1]) add(new THREE.PlaneGeometry(L * 0.5, 0.34).rotateY(sx * Math.PI / 2).translate(sx * (W / 2 + 0.02), 1.3, 0), decalMat('DILLI DARSHAN', '#ffffff'), false); }
+  if (s.sleeper) { paints.push(add(RB(W * 0.995, 0.5, L * 0.998, 0, 3.05, 0, 0.04), pm)); for (const sx of [-1, 1]) { for (let z = -L / 2 + 1; z < L / 2 - 1.2; z += 1.6) add(RB(0.03, 0.3, 1.3, sx * (W / 2 + 0.005), 3.05, z, 0.02), CM.glass, false); add(new THREE.PlaneGeometry(L * 0.45, 0.4).rotateY(sx * Math.PI / 2).translate(sx * (W / 2 + 0.02), 1.3, -L * 0.05), decalMat('AC SLEEPER', '#1d3a6a'), false); } }
   if (s.school) for (const sx of [-1, 1]) add(new THREE.PlaneGeometry(L * 0.5, 0.36).rotateY(sx * Math.PI / 2).translate(sx * (W / 2 + 0.02), 1.4, 0), decalMat('SCHOOL BUS', '#5a2a10'), false);
   if (s.dtc) for (const sx of [-1, 1]) add(new THREE.PlaneGeometry(2.2, 0.4).rotateY(sx * Math.PI / 2).translate(sx * (W / 2 + 0.02), 1.3, L * 0.12), decalMat('DTC', '#ffffff'), false);
   add(RB(0.6, 0.14, 0.03, 0, 0.62, -L / 2 - 0.02, 0.01), plateMat(s), false);

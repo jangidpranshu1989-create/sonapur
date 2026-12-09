@@ -12,7 +12,7 @@ const PANTS = ['#1f2533', '#2a3550', '#3a3a3e', '#4a4032', '#20242a', '#5a5248',
 const SAREES = ['#9c1c3c', '#c4561a', '#4b2a6e', '#185a8c', '#3f7a2a', '#c99a1a', '#8c0f1a'];
 
 export const LOOKS = {
-  arjun: { g: 'm', skin: '#d6a47c', hair: 'Hair_SimpleParted', hc: '#120d0b', beard: true, top: 'jacket', tc: '#5a1a1a', inner: '#16161a', pants: '#1f2533', shoes: '#e8e6e2', long: true },
+  arjun: { g: 'm', skin: '#d6a47c', hair: 'Hair_SimpleParted', hc: '#120d0b', beard: true, top: 'jacket', tc: '#5a1a1a', inner: '#16161a', pants: '#1f2533', shoes: '#e8e6e2', long: true, specs: false },
   maa: { g: 'f', skin: '#c99670', hair: 'Hair_Buns', hc: '#4a4440', top: 'saree', tc: '#7a1430', pants: '#7a1430', shoes: '#4a3020', bindi: true },
   riya: { g: 'f', skin: '#e0b08a', hair: 'Hair_Long', hc: '#120d0b', top: 'tee', tc: '#1f7a74', pants: '#2a3550', shoes: '#f0f0f0' },
   kabir: { g: 'm', skin: '#b98560', hair: 'Hair_Buzzed', hc: '#120d0b', beard: true, top: 'jacket', tc: '#2c3e5a', inner: '#e8e4da', pants: '#3a3a3e', shoes: '#1a1a1a', long: true },
@@ -77,7 +77,7 @@ export const humanAssetsReady = () => A.ready;
 
 // ------------------------------------------------------------------ clothing shader
 const CLOTH_GLSL = `
-uniform vec3 uSkin, uTop, uInner, uPants, uShoes; uniform float uType, uLong, uFem, uBindi;
+uniform vec3 uSkin, uTop, uInner, uPants, uShoes; uniform float uType, uLong, uFem, uBindi, uFat, uMus, uStub;
 void clothMask(vec3 p, out float legs, out float topM, out float shoes, out float open) {
   float ax = abs(p.x), y = p.y;
   float arm = step(0.2, ax) * step(1.3, y);
@@ -105,6 +105,7 @@ function bodyMaterial(src, L) {
     uSkin: { value: new THREE.Color(L.skin) }, uTop: { value: new THREE.Color(L.tc || '#888') }, uInner: { value: new THREE.Color(L.inner || L.tc || '#888') },
     uPants: { value: new THREE.Color(L.pants || '#222') }, uShoes: { value: new THREE.Color(L.shoes || '#111') },
     uType: { value: TOPS[L.top] ?? 0 }, uLong: { value: L.long ? 1 : 0 }, uFem: { value: L.g === 'f' ? 1 : 0 }, uBindi: { value: L.bindi ? 1 : 0 },
+    uFat: { value: 0 }, uMus: { value: 0 }, uStub: { value: 0 },
   };
   m.userData.u = u;
   m.onBeforeCompile = (sh) => {
@@ -114,8 +115,24 @@ function bodyMaterial(src, L) {
 vBind = position;
 { float lg, tp, sh, op; clothMask(position, lg, tp, sh, op);
   float inf = lg * 0.010 + tp * mix(0.012, 0.024, step(1.5, uType) * step(uType, 2.5) + step(2.5, uType) * step(uType, 3.5)) + sh * 0.012;
-  transformed += objectNormal * inf; }`);
+  transformed += objectNormal * inf; }
+{ // dynamic body morph (fat / muscle) — bind-pose masks, smooth falloff
+  float ax = abs(position.x), y = position.y;
+  float armM = smoothstep(0.17, 0.24, ax) * smoothstep(1.18, 1.3, y);
+  float torsoM = (1.0 - armM) * smoothstep(0.86, 0.98, y) * (1.0 - smoothstep(1.42, 1.52, y));
+  float belly = torsoM * (1.0 - smoothstep(1.12, 1.28, y)) * smoothstep(-0.03, 0.07, position.z);
+  float chest = torsoM * smoothstep(1.2, 1.3, y) * smoothstep(-0.02, 0.06, position.z);
+  float thigh = (1.0 - armM) * smoothstep(0.42, 0.58, y) * (1.0 - smoothstep(0.9, 0.98, y));
+  float shoulder = armM * (1.0 - smoothstep(0.28, 0.42, ax));
+  float jaw = smoothstep(1.48, 1.53, y) * (1.0 - smoothstep(1.6, 1.65, y)) * (1.0 - armM);
+  transformed += objectNormal * (uFat * (torsoM * 0.03 + belly * 0.07 + armM * 0.013 + thigh * 0.02 + jaw * 0.008) + uMus * (chest * 0.028 + armM * 0.018 + shoulder * 0.022 + torsoM * 0.008));
+  transformed.z += uFat * belly * 0.035;
+}`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBind;\nfloat vCloth; float vRough;\n' + CLOTH_GLSL + NOISE_GLSL)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+{ vec3 q = vBind; float stub = uStub * smoothstep(1.49, 1.51, q.y) * (1.0 - smoothstep(1.575, 1.6, q.y)) * smoothstep(0.035, 0.06, q.z) * step(abs(q.x), 0.075) * (1.0 - step(0.18, abs(q.x)));
+  stub *= 0.55 + 0.45 * h3(q * 900.0);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.06, 0.045, 0.035), clamp(stub, 0.0, 0.7)); }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
 {
  vec3 p = vBind; float ax = abs(p.x); float y = p.y;
@@ -214,7 +231,7 @@ export function makeHuman(look, lite = false) {
   const bw = L.build || 1;
   model.scale.set(bw, 1, bw * 0.98 + 0.02);
   root.add(model);
-  const bones = {}; let body = null; const meshes = [];
+  const bones = {}; let body = null; const meshes = []; let shades = null;
   model.traverse(o => {
     if (o.isBone) bones[o.name] = o;
     if (o.isSkinnedMesh) {
@@ -225,12 +242,12 @@ export function makeHuman(look, lite = false) {
     }
   });
   const parent = body.parent;
-  const addSkinned = (key, col) => {
-    const src = A.hair[key]; if (!src) return;
-    const m = new THREE.SkinnedMesh(src.geometry, hairMat(col));
+  const addSkinned = (key, col, mat) => {
+    const src = A.hair[key]; if (!src) return null;
+    const m = new THREE.SkinnedMesh(src.geometry, mat || hairMat(col)); m.name = key;
     const sb = src.skeleton.bones.map(b => bones[b.name] || bones.Head);
     m.bind(new THREE.Skeleton(sb, src.skeleton.boneInverses), src.bindMatrix);
-    m.castShadow = !lite; m.frustumCulled = false; parent.add(m); meshes.push(m);
+    m.castShadow = !lite; m.frustumCulled = false; parent.add(m); meshes.push(m); return m;
   };
   if (L.hair) addSkinned(L.hair, L.hc);
   if (L.beard && L.g !== 'f') addSkinned('Hair_Beard', L.hc);
@@ -265,6 +282,21 @@ export function makeHuman(look, lite = false) {
     const sm = new THREE.MeshStandardMaterial({ color: pick(Math.random, ['#2a6a4a', '#3a4a8a', '#f2f2ee', '#8a2a3a']), roughness: 0.8, side: THREE.DoubleSide });
     const sk = new THREE.Mesh(lungiGeo, sm); sk.castShadow = !lite; attachRigid(model, bones.pelvis, sk, new THREE.Vector3(0, 0.62, 0));
   }
+  if (L.specs !== undefined && bones.Head) {
+    // aviator sunglasses (player) — placed from the eyebrow mesh bounds, toggled via h.shades.visible
+    const eb = meshes.find(m => /^Eyes/i.test(m.name)) || meshes.find(m => /Eyebrow/i.test(m.name)); let c = new THREE.Vector3(0, hp.y + 0.09, hp.z + 0.1), wdt = 0.1;
+    if (eb) { eb.geometry.computeBoundingBox(); const bb = eb.geometry.boundingBox; bb.getCenter(c); wdt = Math.min(0.12, bb.max.x - bb.min.x); c.z = bb.max.z + 0.014; model.localToWorld(c); }
+    const g = new THREE.Group(); const lm = new THREE.MeshStandardMaterial({ color: '#0d0f14', roughness: 0.08, metalness: 0.6, transparent: true, opacity: 0.92 });
+    const fm = new THREE.MeshStandardMaterial({ color: '#c9a64a', roughness: 0.3, metalness: 0.9 });
+    const r = Math.max(0.018, wdt * 0.2);
+    for (const sx of [-1, 1]) {
+      const l = new THREE.Mesh(new THREE.CircleGeometry(r, 16), lm); l.scale.set(1.1, 0.9, 1); l.position.set(sx * r * 1.15, 0, 0); l.rotation.y = sx * 0.12; g.add(l);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0018, 4, 18), fm); rim.scale.set(1.1, 0.9, 1); rim.position.copy(l.position); rim.rotation.y = l.rotation.y; g.add(rim);
+      const t = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.003, 0.1), fm); t.position.set(sx * r * 2.3, 0.004, -0.05); g.add(t);
+    }
+    const br = new THREE.Mesh(new THREE.BoxGeometry(r * 0.6, 0.003, 0.003), fm); br.position.y = r * 0.45; g.add(br);
+    g.visible = !!L.specs; attachRigid(model, bones.Head, g, c); shades = g;
+  }
   if (L.chain) {
     const ch = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.006, 5, 20), goldMat);
     ch.rotation.x = 1.25; attachRigid(model, bones.spine_03, ch, new THREE.Vector3(0, 1.43, 0.06), true);
@@ -283,6 +315,7 @@ export function makeHuman(look, lite = false) {
   const h = {
     root, model, bones, mixer, act, gun, gunPistol: gp, gunSmg: gs, gunShot: gsh, gunRifle: gr, outlines: [], look: L, lite, meshes, body,
     w: {}, oneShot: null, oneT: 0, acc: 0, frame: (Math.random() * 3) | 0, deadT: 0, prevDead: false,
+    addSkinned, shades,
   };
   return h;
 }
@@ -293,6 +326,30 @@ function hairMat(col) {
   return (hairMat.c[k] = m);
 }
 hairMat.c = {};
+// growable hair material (player): uGrow 0..1 pushes strands out along normals
+export function growHairMat(col) {
+  const m = new THREE.MeshStandardMaterial({ color: col, map: A.hairTex, normalMap: A.hairNrm, roughness: 0.5, metalness: 0, side: THREE.DoubleSide });
+  m.color.multiplyScalar(1.6);
+  const u = { uGrow: { value: 0.5 } }; m.userData.u = u;
+  m.onBeforeCompile = (sh) => { sh.uniforms.uGrow = u.uGrow; sh.vertexShader = 'uniform float uGrow;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += objectNormal * (uGrow - 0.45) * 0.035;\ntransformed.y -= max(uGrow - 0.6, 0.0) * 0.02 * step(position.y, 1.62);'); };
+  m.customProgramCacheKey = () => 'growhair';
+  return m;
+}
+// swap the hair / beard mesh of a built human (barber)
+export function setHairStyle(h, hairKey, beardOn) {
+  for (const n of ['Hair_SimpleParted', 'Hair_Buzzed', 'Hair_Long', 'Hair_Buns', 'Hair_Beard']) {
+    const old = h.meshes.find(m => m.name === n); if (!old) continue;
+    if ((n === 'Hair_Beard' && beardOn) || n === hairKey) continue;
+    old.parent?.remove(old); h.meshes.splice(h.meshes.indexOf(old), 1);
+  }
+  const col = h.look.hc || '#120d0b';
+  if (hairKey && !h.meshes.find(m => m.name === hairKey)) h.hairMesh = h.addSkinned(hairKey, col, growHairMat(col));
+  else h.hairMesh = h.meshes.find(m => m.name === hairKey) || null;
+  if (beardOn && !h.meshes.find(m => m.name === 'Hair_Beard')) h.beardMesh = h.addSkinned('Hair_Beard', col, growHairMat(col));
+  else h.beardMesh = h.meshes.find(m => m.name === 'Hair_Beard') || null;
+  for (const m of [h.hairMesh, h.beardMesh]) if (m && !m.material.userData.u?.uGrow) m.material = growHairMat(col);
+  h.look.hair = hairKey; h.look.beard = !!beardOn;
+}
 function attachRigid(model, bone, obj, worldPos, keepRot) {
   model.updateMatrixWorld(true);
   const desired = new THREE.Matrix4().compose(worldPos, new THREE.Quaternion().setFromEuler(new THREE.Euler(keepRot ? obj.rotation.x : 0, 0, 0)), new THREE.Vector3(1, 1, 1));
@@ -386,7 +443,36 @@ export function animHuman(h, dt, s) {
     const p = THREE.MathUtils.clamp(-(s.aimPitch || 0), -0.9, 0.9);
     h.bones.spine_03.rotateX(p * 0.6); h.bones.spine_02.rotateX(p * 0.4);
   }
+  // physics-y body: sprint lean forward + roll into turns, natural counter arm swing at speed
+  if (!s.dead && !s.handsUp && h.bones.spine_01 && !s.drive && !s.sit) {
+    const yaw = h.root.rotation.y; const dy = Math.atan2(Math.sin(yaw - (h._py ?? yaw)), Math.cos(yaw - (h._py ?? yaw))); h._py = yaw;
+    const yr = step > 0 ? dy / step : 0; h._yr = (h._yr || 0) + (yr - (h._yr || 0)) * Math.min(1, step * 6);
+    const sp = s.speed || 0; const lean = THREE.MathUtils.clamp((sp - 3.2) / 3.4, 0, 1) * (s.aim ? 0.08 : 0.2);
+    h._lean = (h._lean || 0) + (lean - (h._lean || 0)) * Math.min(1, step * 5);
+    const roll = THREE.MathUtils.clamp(-h._yr * 0.035 * Math.min(1, sp / 4), -0.16, 0.16);
+    h.bones.spine_01.rotateX(h._lean * 0.6); h.bones.spine_02?.rotateX(h._lean * 0.4); h.bones.spine_01.rotateZ(roll);
+  }
   syncGun(h, s);
+  if (s.aim && s.twoHand && !s.dead && h.gun.visible && h.bones.hand_l) twoHandIK(h);
+}
+// two-bone IK: put the left hand on the long gun's foregrip (proper two-handed stance)
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _t = new THREE.Vector3(), _n = new THREE.Vector3(), _u = new THREE.Vector3(), _w2 = new THREE.Vector3();
+const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion();
+function rotWorld(bone, q) { bone.getWorldQuaternion(_q2); bone.parent.getWorldQuaternion(_q3); _q2.premultiply(q); bone.quaternion.copy(_q3.invert().multiply(_q2)); bone.updateMatrixWorld(true); }
+function twoHandIK(h) {
+  const A = h.bones.upperarm_l, B = h.bones.lowerarm_l, C = h.bones.hand_l; if (!A || !B) return;
+  const gunM = [h.gunSmg, h.gunShot, h.gunRifle].find(g => g.visible); if (!gunM) return;
+  h.root.updateMatrixWorld(true); h.gun.updateMatrixWorld(true);
+  gunM.localToWorld(_t.set(0, -0.03, gunM === h.gunSmg ? 0.2 : 0.34));
+  A.getWorldPosition(_a); B.getWorldPosition(_b); C.getWorldPosition(_c);
+  const l1 = _a.distanceTo(_b), l2 = _b.distanceTo(_c); const d = THREE.MathUtils.clamp(_a.distanceTo(_t), Math.abs(l1 - l2) + 1e-3, l1 + l2 - 1e-3);
+  // elbow: bend so |AC| = d
+  const cur = _u.subVectors(_a, _b).angleTo(_w2.subVectors(_c, _b));
+  const want = Math.acos(THREE.MathUtils.clamp((l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2), -1, 1));
+  _n.crossVectors(_u.subVectors(_c, _b), _w2.subVectors(_a, _b)); if (_n.lengthSq() < 1e-8) _n.set(0, 1, 0); _n.normalize();
+  _q1.setFromAxisAngle(_n, cur - want); rotWorld(B, _q1);
+  // shoulder: swing AC onto AT
+  C.getWorldPosition(_c); _q1.setFromUnitVectors(_u.subVectors(_c, _a).normalize(), _w2.subVectors(_t, _a).normalize()); rotWorld(A, _q1);
 }
 const _hp = new THREE.Vector3(), _rq = new THREE.Quaternion(), _pq = new THREE.Quaternion(), _ax = new THREE.Vector3(1, 0, 0);
 function syncGun(h, s) {

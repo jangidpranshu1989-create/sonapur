@@ -463,9 +463,13 @@ function roadHit(x, z, r) { let hit = false; forSegsNear(x, z, r, (s) => { projS
 // ------------------------------------------------------------------ petrol pump (IndianOil / HP / BPCL / Nayara / Shell)
 const BRANDS = { 'indian oil': ['#f26f21', '#13247e', 'BharatOil'], 'hp': ['#0b4ea2', '#e31e24', 'HinduPetro'], 'hindustan': ['#0b4ea2', '#e31e24', 'HinduPetro'], 'bharat': ['#ffd200', '#1d4ea0', 'BHARAT FUELS'], 'bpcl': ['#ffd200', '#1d4ea0', 'BHARAT FUELS'], 'nayara': ['#5a2d82', '#f4a81d', 'Nayan Fuels'], 'essar': ['#5a2d82', '#f4a81d', 'Nayan Fuels'], 'shell': ['#ffd500', '#dd1d21', 'Shelby'], 'cng': ['#1a8a3a', '#ffffff', 'Dilli Gas CNG'], 'igl': ['#1a8a3a', '#ffffff', 'Dilli Gas CNG'] };
 export function brandOf(name) { const n = (name || '').toLowerCase(); for (const k in BRANDS) if (n.includes(k)) return BRANDS[k]; return BRANDS['indian oil']; }
-function petrolPump(p, gb, P, occ, cols) {
+export function pumpFrame(p) {
   const s = nearestSegLocal(p[1], p[2]); let x = p[1], z = p[2], fx = 0, fz = 1, ox = 1, oz = 0;
   if (s >= 0) { projSeg(s, x, z, _q); const a = NET.SA[s], b = NET.SB[s]; const L = NET.SL[s]; fx = (NET.NX[b] - NET.NX[a]) / L; fz = (NET.NZ[b] - NET.NZ[a]) / L; const sd = _q.d >= 0 ? 1 : -1; ox = fz * sd; oz = -fx * sd; const hw = NET.WHW[NET.SW[s]]; x = _q.px + ox * (hw + 12); z = _q.pz + oz * (hw + 12); }
+  return { x, z, fx, fz, ox, oz };
+}
+function petrolPump(p, gb, P, occ, cols) {
+  let { x, z, fx, fz, ox, oz } = pumpFrame(p);
   const ry = Math.atan2(fx, fz); const at = (u, v) => [x + ox * u + fx * v, z + oz * u + fz * v];
   const [c1, c2, label] = brandOf(p[0] + ' ' + p[3]); const H = 5.6, g = gb('conc');
   g.col('#f4f4f0').box(x, H, z, 14, 0.9, 22, ry); g.col(c1).box(x, H + 0.05, z, 14.1, 0.55, 22.1, ry); g.col(c2).box(x, H + 0.6, z, 14.12, 0.25, 22.12, ry);
