@@ -41,11 +41,11 @@ jobs:
           godot --headless --path . --export-release "Windows" ../build/windows/Sonapur.exe
           godot --headless --path . --export-release "Linux" ../build/linux/Sonapur.x86_64
           cd ../build && zip -qr Sonapur-Godot-Windows.zip windows && tar czf Sonapur-Godot-Linux.tar.gz linux
-      - name: Export Android (1K textures, Mobile renderer)
+      - name: Export Android (1K WebP textures, Mobile renderer)
         continue-on-error: true
         working-directory: godot
         run: |
-          python3 tools/tex_import.py mobile
+          python3 tools/tex_import.py web
           python3 tools/mesh_import.py lite
           godot --headless --path . --import || true
           export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=/tmp/debug.keystore GODOT_ANDROID_KEYSTORE_RELEASE_USER=androiddebugkey GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android
