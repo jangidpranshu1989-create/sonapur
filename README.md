@@ -3,6 +3,13 @@
 Mobile-first, landscape, open-world action game built with Three.js (WebGL 2), set in a
 **real-scale Delhi built from OpenStreetMap data** (about 32 km × 29 km, origin at India Gate).
 
+## v5: Realistic upgrade
+- Rocketbox realistic human avatars (MIT) with mocap walk/run/idle, tinted Indian clothing and props.
+- ambientCG CC0 PBR textures (2K on high/ultra) for roads, footpaths, ground and walls.
+- Mitered roads, raised medians, kerbed footpaths, MSAA and a new colour grade.
+- Smoother HD car bodies, metallic paint, and procedural dirt, scratches and dents that don't pixelate.
+- Credits: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) (MIT), [ambientCG](https://ambientcg.com) (CC0), Quaternius (CC0).
+
 ## Features (v4: Delhi)
 
 - **Real Delhi map:** about 295k OSM road segments with real names, classes, lane counts and one-ways.

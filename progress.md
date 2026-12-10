@@ -44,3 +44,25 @@ Original prompt: Mobile ke liye GTA 5 jaisa (copy nahi) full 3D open-world crime
   - The game loads with no JS errors.
   - Tiles stream; India Gate, CP, Chandni Chowk, Red Fort, Qutub and Dhaula Kuan render.
   - Driving works; the big map and minimap draw OSM roads.
+
+## v5 (Dec 2026): Realistic upgrade
+- Characters: replaced the old low-poly figures with Microsoft Rocketbox rigged avatars (MIT). There are 13 male/female avatars, with a skin-preserving garment tint and Indian props (turban, topi, dupatta, gamchha).
+  - Rocketbox motion-capture clips: idle, walk, stroll, fast walk, jog, run, sprint, talk, wave, dance, sit, crouch, cheer.
+  - Old action clips (drive, swim, death, punch, aim) are retargeted at load time onto the new skeletons.
+- HD ground: ambientCG CC0 PBR textures. Asphalt, paving, grass, dirt, concrete, brick and plaster each have colour, normal and roughness maps. 2K sets are in assets/tex/hd for the high and ultra tiers.
+- Roads:
+  - mitered joins, so there are no gaps or overlaps at bends;
+  - raised medians with kerbs, grass, trees and lamps on wide two-way roads;
+  - footpaths with kerb faces;
+  - smoother junction polygons.
+- Rendering: 4x MSAA HDR target on high/ultra, a new colour grade (saturation and contrast), brighter daytime, and lighter, bluer haze.
+- Vehicles:
+  - higher-resolution body lofts;
+  - solid vs metallic paint;
+  - procedural dust and scratch wear computed in the shader, so it doesn't pixelate when dirty;
+  - shader-side dent darkening, smoother dent falloff, and clearcoat loss where the paint is worn.
+
+## Credits
+- Microsoft Rocketbox avatars and mocap (MIT): https://github.com/microsoft/Microsoft-Rocketbox
+- Quaternius animation library (CC0) for action clips.
+- ambientCG textures (CC0), https://ambientcg.com: Asphalt031, PavingStones130, Grass004, Ground054, Ground037, Concrete034, Bricks059, PaintedPlaster017.

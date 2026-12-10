@@ -3,9 +3,12 @@ import * as THREE from 'three';
 
 const TL = new THREE.TextureLoader();
 const cache = {};
+// 2K CC0 ground/wall sets (ambientCG) live in assets/tex/hd; used on high/ultra
+const HDSET = new Set(['road_c', 'road_n', 'road_r', 'side_c', 'side_n', 'side_r', 'grass_c', 'grass_n', 'dirt_c', 'dirt_n', 'conc_c', 'conc_n', 'conc_r', 'brick_c', 'brick_n', 'plast_c', 'plast_n']);
+let HD = false;
 export function tex(name, srgb = true, rep = true) {
   const k = name + srgb; if (cache[k]) return cache[k];
-  const t = TL.load('assets/tex/' + name + '.jpg');
+  const t = TL.load('assets/tex/' + (HD && HDSET.has(name) ? 'hd/' : '') + name + '.jpg');
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = 8;
@@ -32,15 +35,16 @@ function antiTile(m, scale = 0.043, amt = 0.35) {
   };
   m.customProgramCacheKey = () => 'at' + scale + amt;
 }
-export function buildMaterials(maxAniso = 8) {
+export function buildMaterials(maxAniso = 8, hd = false) {
+  HD = hd;
   const std = (o) => new THREE.MeshStandardMaterial(o);
-  M.road = std({ map: tex('road_c'), normalMap: tex('road_n', false), normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.9, color: '#a6a4a0' });
+  M.road = std({ map: tex('road_c'), normalMap: tex('road_n', false), roughnessMap: tex('road_r', false), normalScale: new THREE.Vector2(0.8, 0.8), roughness: 1, color: '#8a8884' });
   antiTile(M.road, 0.031, 0.5);
-  M.pave = std({ map: tex('side_c'), normalMap: tex('side_n', false), roughness: 0.9, vertexColors: true, envMapIntensity: 0.5 });
+  M.pave = std({ map: tex('side_c'), normalMap: tex('side_n', false), roughnessMap: tex('side_r', false), roughness: 1, vertexColors: true, envMapIntensity: 0.5 });
   // grid tiles: no anti-tiling
-  M.grass = std({ map: tex('grass_c'), roughness: 0.95, vertexColors: true, color: '#d8e0c8' });
+  M.grass = std({ map: tex('grass_c'), normalMap: tex('grass_n', false), roughness: 0.95, vertexColors: true, color: '#e2e6cc' });
   antiTile(M.grass, 0.035, 0.6);
-  M.dirt = std({ map: tex('dirt_c'), roughness: 0.95, vertexColors: true });
+  M.dirt = std({ map: tex('dirt_c'), normalMap: tex('dirt_n', false), roughness: 0.95, vertexColors: true });
   antiTile(M.dirt, 0.04, 0.5);
   M.dock = std({ map: tex('dock_c'), normalMap: tex('dock_n', false), roughness: 0.9, vertexColors: true });
   antiTile(M.dock, 0.04, 0.5);
@@ -48,7 +52,7 @@ export function buildMaterials(maxAniso = 8) {
   M.roof = std({ map: tex('dock_c'), roughness: 0.95, vertexColors: true });
   antiTile(M.roof, 0.11, 0.6);
   M.brick = std({ map: tex('brick_c'), normalMap: tex('brick_n', false), roughness: 0.88, vertexColors: true });
-  M.plaster = std({ map: tex('plast_c'), roughness: 0.9, vertexColors: true });
+  M.plaster = std({ map: tex('plast_c'), normalMap: tex('plast_n', false), normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.9, vertexColors: true });
   M.metal = std({ color: '#7a7d82', metalness: 0.75, roughness: 0.42 });
   M.marks = std({ vertexColors: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, map: tex('conc_c') });
   for (const k of ['f_glass', 'f_office', 'f_brick', 'f_modern', 'f_block']) {

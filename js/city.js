@@ -126,7 +126,7 @@ export function walkPt(x, z) {
 
 // ------------------------------------------------------------------ build
 export async function buildCity(scene, progress = () => { }) {
-  buildMaterials(G.renderer ? G.renderer.capabilities.getMaxAnisotropy() : 8);
+  buildMaterials(Math.min(G.renderer ? G.renderer.capabilities.getMaxAnisotropy() : 8, Math.max(4, G.q.aniso || 4)), G.q.tier === 'high' || G.q.tier === 'ultra');
   MAT.build = M.paint; MAT.lamp = M.lamp;
   progress(0.04, 'Dilli ka naksha load ho raha hai (OpenStreetMap)…');
   await loadNet((p, m) => progress(0.04 + p * 0.3, m));
