@@ -18,7 +18,7 @@ const tmpC = new THREE.Color(), tmpC2 = new THREE.Color();
 export function initRender(renderer, scene, camera) {
   R.renderer = renderer; R.scene = scene; R.camera = camera;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.62;
+  renderer.toneMappingExposure = 0.7;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   // physical sky
@@ -104,7 +104,7 @@ function updateLampLights(dt, cam) {
 
 // ---------------------------------------------------------------- post
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, vig: { value: 0.32 }, grain: { value: 0.035 }, t: { value: 0 }, sat: { value: 1.08 }, contrast: { value: 1.06 }, tint: { value: new THREE.Vector3(1, 1, 1) }, letter: { value: 0 }, ca: { value: 0.0006 }, hurt: { value: 0 }, mono: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, vig: { value: 0.32 }, grain: { value: 0.018 }, t: { value: 0 }, sat: { value: 1.16 }, contrast: { value: 1.1 }, tint: { value: new THREE.Vector3(1, 1, 1) }, letter: { value: 0 }, ca: { value: 0.0006 }, hurt: { value: 0 }, mono: { value: 0 } },
   vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
   fragmentShader: `uniform sampler2D tDiffuse; uniform float vig,grain,t,sat,contrast,letter,ca,hurt,mono; uniform vec3 tint; varying vec2 vUv;
   float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233))+t)*43758.5453); }
@@ -122,13 +122,15 @@ const GradeShader = {
 };
 function setupComposer() {
   const r = R.renderer;
-  const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 0 });
+  // high/ultra: real 4x MSAA on the HDR target (sharp edges, no FXAA smear); lower tiers keep FXAA
+  R.msaa = (G.q.tier === 'high' || G.q.tier === 'ultra');
+  const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: R.msaa ? 4 : 0 });
   R.composer = new EffectComposer(r, rt);
   R.renderPass = new RenderPass(R.scene, R.camera); R.composer.addPass(R.renderPass);
   R.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.35, 0.55, 0.92); R.composer.addPass(R.bloom);
   R.out = new OutputPass(); R.composer.addPass(R.out);
   R.grade = new ShaderPass(GradeShader); R.composer.addPass(R.grade);
-  R.fxaa = new ShaderPass(FXAAShader); R.composer.addPass(R.fxaa);
+  R.fxaa = new ShaderPass(FXAAShader); R.composer.addPass(R.fxaa); R.fxaa.enabled = !R.msaa;
 }
 export function resizeRender(w, h, pr) {
   R.renderer.setPixelRatio(pr); R.renderer.setSize(w, h, false);
@@ -142,10 +144,10 @@ export function resizeRender(w, h, pr) {
 const KEYS = [
   [0, '#9aaeff', 0.85, 1.4, '#1c2640', 0.0016, 0.95, 2, '#2a3044', '#10141e', [0.85, 0.92, 1.12]],
   [5, '#ffb08a', 0.6, 1.0, '#3a3a50', 0.0017, 0.5, 6, '#c08a8a', '#4a4058', [1.0, 0.95, 1.0]],
-  [6.5, '#ffb070', 2.2, 0.6, '#d8b8a0', 0.0017, 0.22, 8, '#ffd8b0', '#9a8a98', [1.06, 1.0, 0.94]],
-  [9, '#fff0dc', 3.6, 0.62, '#b8c6d2', 0.0013, 0.25, 5, '#ffffff', '#a0a8b8', [1.0, 1.0, 1.0]],
-  [13, '#fff6ea', 4.0, 0.6, '#c0ccd6', 0.0012, 0.25, 4.5, '#ffffff', '#a8b0bc', [1.0, 1.0, 1.0]],
-  [16.5, '#ffe2b8', 3.4, 0.6, '#d0c4b4', 0.0013, 0.24, 6, '#fff0dc', '#a09aa0', [1.04, 1.0, 0.95]],
+  [6.5, '#ffb070', 2.4, 0.66, '#d8b8a0', 0.0017, 0.22, 8, '#ffd8b0', '#9a8a98', [1.06, 1.0, 0.94]],
+  [9, '#fff0dc', 3.8, 0.7, '#b4c8dc', 0.0011, 0.25, 5, '#ffffff', '#a0a8b8', [1.0, 1.0, 1.0]],
+  [13, '#fff6ea', 4.2, 0.68, '#b8cade', 0.001, 0.25, 4.5, '#ffffff', '#a8b0bc', [1.0, 1.0, 1.0]],
+  [16.5, '#ffe2b8', 3.6, 0.68, '#d0c4b4', 0.0012, 0.24, 6, '#fff0dc', '#a09aa0', [1.04, 1.0, 0.95]],
   [18.2, '#ff8a4a', 1.8, 0.62, '#d89a78', 0.0016, 0.2, 10, '#ffb080', '#7a6070', [1.1, 0.98, 0.88]],
   [19.3, '#c06a6a', 0.6, 1.05, '#4a3a4a', 0.0017, 0.5, 8, '#80606a', '#302838', [1.0, 0.94, 1.02]],
   [21, '#9aaeff', 0.85, 1.4, '#1e2840', 0.0016, 0.95, 2, '#2a3044', '#10141e', [0.85, 0.92, 1.12]],

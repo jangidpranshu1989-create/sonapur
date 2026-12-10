@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { clamp, angDiff, rng, pick } from './toon.js';
-import { buildCar, CM, paintMat } from './carmodel.js';
+import { buildCar, CM, paintMat, addDent } from './carmodel.js';
 import { vmReady, vmMat, onVehModel } from './vehmodels.js';
 import { G } from './state.js';
 import { stepPhys } from './carphys.js';
@@ -180,10 +180,10 @@ export class Vehicle {
       if (!m.geometry || !m.geometry.attributes.position) continue;
       if (!m.userData.own) { m.geometry = m.geometry.clone(); m.userData.own = true; }
       const P = m.geometry.attributes.position; const a = P.array; let ch2 = false; const kk = m.userData.k || 1; const lx = lx0 / (m.userData.kx || 1), lz = lz0 / (m.userData.kz || 1), amt = amt0 / kk, R = R0 / kk;
-      for (let i = 0; i < a.length; i += 3) { const ex = a[i] - lx, ez = a[i + 2] - lz; const d = Math.hypot(ex, ez); if (d > R) continue; const f = (1 - d / R) ** 2 * amt; a[i] -= Math.sign(a[i]) * f * 0.6 * Math.min(1, Math.abs(lx) / (this.spec.wid / 2)); a[i + 2] -= Math.sign(a[i + 2]) * f * Math.min(1, Math.abs(lz) / (this.spec.len / 2)); a[i + 1] -= f * 0.25; ch2 = true; }
+      for (let i = 0; i < a.length; i += 3) { const ex = a[i] - lx, ez = a[i + 2] - lz; const d = Math.hypot(ex, ez); if (d > R) continue; const f = (Math.cos(Math.PI * d / R) + 1) * 0.5 * amt; a[i] -= Math.sign(a[i]) * f * 0.6 * Math.min(1, Math.abs(lx) / (this.spec.wid / 2)); a[i + 2] -= Math.sign(a[i + 2]) * f * Math.min(1, Math.abs(lz) / (this.spec.len / 2)); a[i + 1] -= f * 0.25; ch2 = true; }
       if (ch2) { P.needsUpdate = true; m.geometry.computeVertexNormals(); }
     }
-    if (this.model) this.model.dented = true;
+    if (this.model) { this.model.dented = true; addDent(this.model, lx0, 0.65, lz0, Math.min(1, force * 0.035)); }
     // loose parts: knock a wheel's alignment / pop the siren off on big hits
     if (force > 22 && this.wheels.length) { const w = this.wheels[(Math.random() * this.wheels.length) | 0]; w.rotation.z = (Math.random() - 0.5) * 0.25; this.bent = (this.bent || 0) + 0.02; }
   }

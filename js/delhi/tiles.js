@@ -27,13 +27,15 @@ function off(m, f) { const c = m.clone(); c.polygonOffset = true; c.polygonOffse
 function stripeTex() { const c = document.createElement('canvas'); c.width = 64; c.height = 16; const x = c.getContext('2d'); x.fillStyle = '#f2c200'; x.fillRect(0, 0, 32, 16); x.fillStyle = '#1a1a1a'; x.fillRect(32, 0, 32, 16); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
 export function initTileMats(waterMat) {
   if (TM.road) return TM;
-  TM.gU = new THREE.MeshStandardMaterial({ map: M.paint.map, roughness: 0.97, vertexColors: true });
+  // urban ground: dusty packed earth (2K CC0) instead of flat concrete, with macro variation
+  TM.gU = new THREE.MeshStandardMaterial({ map: M.dirt.map, normalMap: M.dirt.normalMap, roughness: 0.97, vertexColors: true, normalScale: new THREE.Vector2(0.45, 0.45), color: new THREE.Color(1.22, 1.2, 1.18) });
+  if (M.dirt.onBeforeCompile) { TM.gU.onBeforeCompile = M.dirt.onBeforeCompile; TM.gU.customProgramCacheKey = M.dirt.customProgramCacheKey; }
   TM.gG = new THREE.MeshStandardMaterial({ map: M.grass.map, roughness: 0.97, vertexColors: true });
   if (M.grass.onBeforeCompile) { TM.gG.onBeforeCompile = M.grass.onBeforeCompile; TM.gG.customProgramCacheKey = M.grass.customProgramCacheKey; }
   TM.agrass = off(TM.gG, -1); TM.afarm = off(new THREE.MeshStandardMaterial({ map: M.dirt.map, roughness: 0.97, vertexColors: true }), -1);
   TM.adirt = off(TM.afarm, -1.5); TM.apave = off(M.pave, -1.5); TM.arun = off(new THREE.MeshStandardMaterial({ map: M.road.map, roughness: 0.85, vertexColors: true }), -2);
   TM.water = waterMat ? off(waterMat, -1) : new THREE.MeshStandardMaterial({ color: '#2a4a52', roughness: 0.1 });
-  TM.road = off(new THREE.MeshStandardMaterial({ map: M.road.map, normalMap: M.road.normalMap, roughness: 0.9, vertexColors: true }), -3);
+  TM.road = off(new THREE.MeshStandardMaterial({ map: M.road.map, normalMap: M.road.normalMap, normalScale: M.road.normalScale, roughnessMap: M.road.roughnessMap, roughness: 1, vertexColors: true }), -3);
   if (M.road.onBeforeCompile) { TM.road.onBeforeCompile = M.road.onBeforeCompile; TM.road.customProgramCacheKey = M.road.customProgramCacheKey; }
   TM.marks = off(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }), -5);
   TM.pave = M.pave; TM.conc = M.paint; TM.roof = M.roof; TM.brick = M.brick; TM.plaster = M.plaster; TM.metal = M.metal; TM.tin = M.tin || M.metal;
@@ -239,6 +241,35 @@ function sideStrip(g, ax, az, ya, bx, bz, yb, lx, lz, o0, o1, dy0, dy1, T) { // 
   const cy = (p[1][1] - p[0][1]) * (p[2][0] - p[0][0]) - (p[1][0] - p[0][0]) * (p[2][1] - p[0][1]);
   if (cy > 0) g.I.push(b, b + 1, b + 2, b, b + 2, b + 3); else g.I.push(b, b + 2, b + 1, b, b + 3, b + 2);
 }
+// strip whose lateral vectors differ at each end (mitered joins at bends)
+function sideStripM(g, ax, az, ya, bx, bz, yb, la, lb, o0, o1, dy0, dy1, T) {
+  const p = [[ax + la[0] * o0, az + la[1] * o0, ya + dy0], [bx + lb[0] * o0, bz + lb[1] * o0, yb + dy0], [bx + lb[0] * o1, bz + lb[1] * o1, yb + dy1], [ax + la[0] * o1, az + la[1] * o1, ya + dy1]];
+  const b = g.n; for (const [x, z, y] of p) g.v(x, y, z, 0, 1, 0, x / T, z / T);
+  const cy = (p[1][1] - p[0][1]) * (p[2][0] - p[0][0]) - (p[1][0] - p[0][0]) * (p[2][1] - p[0][1]);
+  if (cy > 0) g.I.push(b, b + 1, b + 2, b, b + 2, b + 3); else g.I.push(b, b + 2, b + 1, b, b + 3, b + 2);
+}
+function vStripM(g, ax, az, ya, bx, bz, yb, la, lb, o, h0, h1, sgn, uT, L) {
+  const x0 = ax + la[0] * o, z0 = az + la[1] * o, x1 = bx + lb[0] * o, z1 = bz + lb[1] * o;
+  const ex = x1 - x0, ez = z1 - z0, el = Math.hypot(ex, ez) || 1; const nx = (ez / el) * sgn, nz = (-ex / el) * sgn;
+  const u1 = uT ? L / uT : 1;
+  const a = g.v(x0, ya + h0, z0, nx, 0, nz, 0, 0), b = g.v(x1, yb + h0, z1, nx, 0, nz, u1, 0), c = g.v(x1, yb + h1, z1, nx, 0, nz, u1, 1), d = g.v(x0, ya + h1, z0, nx, 0, nz, 0, 1);
+  const front = (-ez * nx + ex * nz) > 0;
+  if (front) g.I.push(a, b, c, a, c, d); else g.I.push(a, c, b, a, d, c);
+}
+// lateral (left) vector at node n for segment s: averaged with the continuing segment when the
+// node joins exactly two similar roads, so bends are seamless instead of overlapping rectangles
+function miterAt(s, n, dx, dz, atEnd) {
+  const lx = dz, lz = -dx; const sl = segsAt(n);
+  if (sl.length !== 2) return [lx, lz, false];
+  const o = sl[0] === s ? sl[1] : sl[0];
+  if (Math.abs(NET.WHW[NET.SW[o]] - NET.WHW[NET.SW[s]]) > 0.6) return [lx, lz, false];
+  const on = NET.SA[o] === n ? NET.SB[o] : NET.SA[o];
+  let ex = NET.NX[on] - NET.NX[n], ez = NET.NZ[on] - NET.NZ[n]; const el = Math.hypot(ex, ez) || 1; ex /= el; ez /= el;
+  if (!atEnd) { ex = -ex; ez = -ez; } // direction of travel through the node
+  let tx = dx + ex, tz = dz + ez; const tl = Math.hypot(tx, tz); if (tl < 0.3) return [lx, lz, false];
+  tx /= tl; tz /= tl; const mx = tz, mz = -tx; const k = 1 / Math.max(0.55, mx * lx + mz * lz);
+  return [mx * k, mz * k, true];
+}
 function vStrip(g, ax, az, ya, bx, bz, yb, lx, lz, o, h0, h1, sgn, uT = 0, L = 1) { // vertical face along the segment at lateral offset o, facing sgn*left
   const nx = lx * sgn, nz = lz * sgn; const x0 = ax + lx * o, z0 = az + lz * o, x1 = bx + lx * o, z1 = bz + lz * o;
   const u1 = uT ? L / uT : 1;
@@ -283,7 +314,11 @@ function roadSeg(s, gb, P, cols, zoneAt, occ, rnd) {
   occ.strip(ax, az, bx, bz, hw + 1.5);
   // asphalt
   const rcol = c <= 2 ? '#8e8c88' : c <= 4 ? '#9a9890' : (mz === Z.village || mz === Z.slum) ? '#a8a294' : '#a29e96';
-  sideStrip(gb('road').col(rcol), ax, az, yA, bx, bz, yB, lx, lz, -hw, hw, 0, 0, 7);
+  const MA = miterAt(s, a, dx, dz, false), MB = miterAt(s, b, dx, dz, true);
+  const LA = [MA[0], MA[1]], LB = [MB[0], MB[1]];
+  sideStripM(gb('road').col(rcol), ax, az, yA, bx, bz, yB, LA, LB, -hw, hw, 0, 0, 7);
+  // raised central median (Delhi-style black/yellow kerb + planted top) on wide two-way arterials
+  const median = c <= 2 && !(fl & 1) && hw >= 5.5 && !elev && !(fl & 4);
   // markings
   const trimA = segsAt(a).length >= 3 ? NET.NHW[a] + 2 : 0, trimB = segsAt(b).length >= 3 ? NET.NHW[b] + 2 : 0;
   const m0 = trimA, m1 = L - trimB;
@@ -295,7 +330,7 @@ function roadSeg(s, gb, P, cols, zoneAt, occ, rnd) {
       for (let t = m0; t < m1 - 0.5; t += step) { const t1 = Math.min(m1, t + len); const p0x = ax + dx * t, p0z = az + dz * t, p1x = ax + dx * t1, p1z = az + dz * t1; const y0 = ya + (yb - ya) * t / L + bias + 0.012, y1 = ya + (yb - ya) * t1 / L + bias + 0.012; sideStrip(mk, p0x, p0z, y0, p1x, p1z, y1, lx, lz, o - wid, o + wid, 0, 0, 4); }
     };
     if (!oneway) {
-      if (c <= 2 && !elev && m1 - m0 > 6) divider(gb, ax, az, ya + bias, bx, bz, yb + bias, dx, dz, lx, lz, m0 + 2, m1 - 2, -0.55, 0.55, L);
+      if (median) { /* built below */ } else if (c <= 2 && !elev && m1 - m0 > 6) divider(gb, ax, az, ya + bias, bx, bz, yb + bias, dx, dz, lx, lz, m0 + 2, m1 - 2, -0.55, 0.55, L);
       else if (c <= 2) { dash(-0.25, '#e8c440', true, 0.09); dash(0.25, '#e8c440', true, 0.09); } else dash(0, '#f0efe8', c <= 3);
       const per = lanes >> 1; for (let k = 1; k < per; k++) { dash(k * lw + (c <= 2 ? 0.6 : 0), '#ecebe4', false); dash(-k * lw - (c <= 2 ? 0.6 : 0), '#ecebe4', false); }
     } else {
@@ -305,6 +340,15 @@ function roadSeg(s, gb, P, cols, zoneAt, occ, rnd) {
     if (c <= 3) { dash(hw - 0.35, '#ecebe4', true, 0.1); dash(-hw + 0.35, '#ecebe4', true, 0.1); }
     // zebra crossings at big junctions
     if (c <= 3 && !elev) for (const [tt, ok] of [[m0 + 1.8, trimA > 0], [m1 - 1.8, trimB > 0]]) if (ok && m1 - m0 > 14) { mk.col('#f2f1ea'); for (let o = -hw + 0.6; o < hw - 0.4; o += 1.1) { const px = ax + dx * tt, pz = az + dz * tt, y0 = ya + (yb - ya) * tt / L + bias + 0.012; sideStrip(mk, px - dx * 1.4, pz - dz * 1.4, y0, px + dx * 1.4, pz + dz * 1.4, y0, lx, lz, o, o + 0.5, 0, 0, 4); } }
+  }
+  if (median && m1 - m0 > 6) {
+    const mw = 0.6, mh = 0.24, p0 = m0 + 0.5, p1 = m1 - 0.5;
+    const q0x = ax + dx * p0, q0z = az + dz * p0, q1x = ax + dx * p1, q1z = az + dz * p1;
+    const y0 = ya + (yb - ya) * p0 / L + bias, y1 = ya + (yb - ya) * p1 / L + bias;
+    const kb = gb('kerb'); for (const sd of [1, -1]) vStrip(kb, q0x, q0z, y0, q1x, q1z, y1, lx, lz, sd * mw, 0, mh, sd, 2, p1 - p0);
+    sideStrip(gb('agrass').col('#7f9a55'), q0x, q0z, y0 + mh, q1x, q1z, y1 + mh, lx, lz, -mw, mw, 0, 0, 3);
+    if (G.q.tier !== 'lite') for (let t = p0 + 3 + hash(s, 41) * 6; t < p1 - 2; t += 7 + hash(s, t) * 5) P.trees.push([ax + dx * t, az + dz * t, 0.45 + hash(t, s) * 0.2, 0]);
+    if (c <= 1) for (let t = p0 + 12; t < p1 - 6; t += 34) P.lamps.push([ax + dx * t, az + dz * t, Math.atan2(lx, lz), ya + (yb - ya) * t / L + bias + mh, 1]);
   }
   if (elev) {
     // deck: sides, soffit, crash barriers, pillars
@@ -331,8 +375,10 @@ function roadSeg(s, gb, P, cols, zoneAt, occ, rnd) {
       const pax = ax + dx * sa, paz = az + dz * sa, pbx = ax + dx * sb, pbz = az + dz * sb; const fw = c <= 2 ? 3.2 : 2.4;
       const pv = gb('pave').col(c <= 2 ? '#c9b8a8' : '#c4bcae');
       for (const sd of [1, -1]) {
-        sideStrip(pv, pax, paz, 0.16, pbx, pbz, 0.16, lx, lz, sd * hw, sd * (hw + fw), 0, 0, 3);
-        vStrip(c <= 2 ? gb('kerb') : gb('conc').col('#b8b2a8'), pax, paz, 0, pbx, pbz, 0, lx, lz, sd * hw, 0.0, 0.17, sd, 2, sb - sa);
+        const fa = sa < 0.01 && MA[2] ? LA : [lx, lz], fb = sb > L - 0.01 && MB[2] ? LB : [lx, lz];
+        sideStripM(pv, pax, paz, 0.16, pbx, pbz, 0.16, fa, fb, sd * hw, sd * (hw + fw), 0, 0, 3);
+        vStripM(c <= 2 ? gb('kerb') : gb('conc').col('#a9a49b'), pax, paz, 0, pbx, pbz, 0, fa, fb, sd * hw, 0.0, 0.17, sd, 2, sb - sa);
+        vStripM(gb('conc').col('#a9a49b'), pax, paz, 0, pbx, pbz, 0, fa, fb, sd * (hw + fw), 0.0, 0.17, -sd, 2, sb - sa);
         occ.strip(pax + lx * sd * (hw + fw / 2), paz + lz * sd * (hw + fw / 2), pbx + lx * sd * (hw + fw / 2), pbz + lz * sd * (hw + fw / 2), fw / 2 + 0.5);
         // street furniture along the footpath
         const len = sb - sa;
@@ -359,9 +405,10 @@ function junction(n, gb) {
     const [s1, s2] = sl; const o1 = NET.SA[s1] === n ? NET.SB[s1] : NET.SA[s1], o2 = NET.SA[s2] === n ? NET.SB[s2] : NET.SA[s2];
     const d1x = NET.NX[o1] - NET.NX[n], d1z = NET.NZ[o1] - NET.NZ[n], d2x = NET.NX[o2] - NET.NX[n], d2z = NET.NZ[o2] - NET.NZ[n];
     const cos = (d1x * d2x + d1z * d2z) / (Math.hypot(d1x, d1z) * Math.hypot(d2x, d2z) || 1); if (cos < -0.996) return;
+    if (Math.abs(NET.WHW[NET.SW[s1]] - NET.WHW[NET.SW[s2]]) <= 0.6 && cos < -0.3) return; // mitered in roadSeg
   }
   const r = NET.NHW[n] * (sl.length > 2 ? 1.08 : 1.0), x = NET.NX[n], z = NET.NZ[n], y = NET.NE[n] + 0.03 + (7 - maxC) * 0.004 + 0.001;
-  const g = gb('road').col(maxC <= 2 ? '#8e8c88' : '#9c9a92'); const seg = 12; const b = g.n;
+  const g = gb('road').col(maxC <= 2 ? '#8e8c88' : '#9c9a92'); const seg = 20; const b = g.n;
   g.v(x, y, z, 0, 1, 0, x / 7, z / 7);
   for (let k = 0; k <= seg; k++) { const a = k / seg * Math.PI * 2; const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; g.v(px, y, pz, 0, 1, 0, px / 7, pz / 7); }
   for (let k = 0; k < seg; k++) g.I.push(b, b + 2 + k, b + 1 + k);

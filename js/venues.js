@@ -148,9 +148,9 @@ export const Venues = {
   },
   // ---------------------------------------------------------------- clothes
   applyOutfit(id) {
-    const f = OUTFITS.find(x => x.id === id); const u = G.player?.h?.body?.material?.userData?.u; if (!f || !u) return;
-    const TOPS = { tee: 0, shirt: 1, jacket: 2, kurta: 3, police: 4, saree: 5 };
-    u.uTop.value.set(f.look.tc); u.uInner.value.set(f.look.inner || f.look.tc); u.uPants.value.set(f.look.pants); u.uType.value = TOPS[f.look.top] ?? 0;
+    const f = OUTFITS.find(x => x.id === id); const h = G.player?.h; if (!f || !h?.setLook) return;
+    const cur = h.look || {};
+    h.setLook({ ...cur, av: f.id === 'red' && cur.g !== 'f' ? 'Male_Adult_17' : null, top: f.look.top, tc: f.look.tc, tint: f.id === 'red' ? null : f.look.tc, tintAmt: 0.6, inner: f.look.inner, pants: f.look.pants });
     eco().outfit = id;
   },
   clothes() {

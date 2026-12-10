@@ -7,11 +7,64 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // ------------------------------------------------------------------ materials
 const paintCache = new Map();
 let CHEAP = false;
+function paintKind(hex) { // solid (white/red/yellow…) vs metallic (silver/grey/dark blue…)
+  const hsl = {}; new THREE.Color(hex).getHSL(hsl);
+  return hsl.l > 0.72 || (hsl.s > 0.45 && hsl.l > 0.3) ? 'solid' : 'metal';
+}
 export function paintMat(hex) {
-  if (!paintCache.has(hex)) paintCache.set(hex, CHEAP
-    ? new THREE.MeshStandardMaterial({ color: hex, metalness: 0.55, roughness: 0.2, envMapIntensity: 1.45 })
-    : new THREE.MeshPhysicalMaterial({ color: hex, metalness: 0.55, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.4 }));
+  if (!paintCache.has(hex)) {
+    const solid = paintKind(hex) === 'solid';
+    paintCache.set(hex, CHEAP
+      ? new THREE.MeshStandardMaterial({ color: hex, metalness: solid ? 0.15 : 0.55, roughness: solid ? 0.3 : 0.26, envMapIntensity: 1.45 })
+      : new THREE.MeshPhysicalMaterial({ color: hex, metalness: solid ? 0.04 : 0.6, roughness: solid ? 0.42 : 0.32, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.4 }));
+  }
   return paintCache.get(hex);
+}
+// ---- per-car wear: dust on the lower body + scratched/bare-metal patches where it got hit.
+// Fully procedural in object space (no textures) -> stays sharp up close, never pixelates.
+const WEAR_GLSL = `
+varying vec3 vOP; float vWear;
+float wh(vec3 p){ p=fract(p*0.3183099+.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+float wn(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f);
+ return mix(mix(mix(wh(i),wh(i+vec3(1,0,0)),f.x),mix(wh(i+vec3(0,1,0)),wh(i+vec3(1,1,0)),f.x),f.y),
+            mix(mix(wh(i+vec3(0,0,1)),wh(i+vec3(1,0,1)),f.x),mix(wh(i+vec3(0,1,1)),wh(i+vec3(1,1,1)),f.x),f.y),f.z); }
+uniform float uDirt; uniform vec4 uDent[4];`;
+const WEAR_FRAG = `#include <map_fragment>
+{ float n1 = wn(vOP * 3.1), n2 = wn(vOP * 11.0);
+  float low = 1.0 - smoothstep(0.2, 0.95, vOP.y);
+  float dirt = clamp(uDirt * (low * 1.25 + 0.2) * (0.45 + n1 * 0.7 + n2 * 0.25), 0.0, 1.0);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.33, 0.29, 0.23), dirt * 0.8);
+  float dm = 0.0;
+  for (int i = 0; i < 4; i++) { vec4 d = uDent[i]; if (d.w > 0.0) dm = max(dm, d.w * (1.0 - smoothstep(0.12, 0.8, length(vOP - d.xyz)))); }
+  float aa = 1.0 - smoothstep(0.4, 1.2, fwidth(vOP.x * 30.0) + fwidth(vOP.z * 30.0));
+  float scr = smoothstep(0.62, 0.82, wn(vec3(vOP.x * 30.0, vOP.y * 5.0, vOP.z * 30.0)) * 0.7 + n2 * 0.45) * aa;
+  float wear = clamp(dm * (0.45 + scr * 0.9) * (0.6 + n1 * 0.6), 0.0, 1.0);
+  vec3 bare = mix(vec3(0.16, 0.15, 0.14), vec3(0.6, 0.6, 0.62), scr);
+  diffuseColor.rgb = mix(diffuseColor.rgb, bare, wear * 0.85);
+  vWear = max(dirt * 0.7, wear); }`;
+export function wearPaint(base, dirt = 0) {
+  const m = base.clone();
+  const u = { uDirt: { value: dirt }, uDent: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] } };
+  m.userData.wear = u; m.userData.dentI = 0;
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOP = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + WEAR_GLSL).replace('#include <map_fragment>', WEAR_FRAG)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.88, vWear);')
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat *= 1.0 - vWear;\n#endif');
+  };
+  m.customProgramCacheKey = () => 'wear' + (m.isMeshPhysicalMaterial ? 'p' : 's');
+  return m;
+}
+// register a hit (body-local point) on all wear paints of a model
+export function addDent(model, x, y, z, amt) {
+  for (const mesh of model.paints || []) for (const m of (Array.isArray(mesh.material) ? mesh.material : [mesh.material])) {
+    const u = m.userData?.wear; if (!u) continue;
+    let k = u.uDent.value.findIndex(d => d.w > 0 && Math.hypot(d.x - x, d.y - y, d.z - z) < 0.6);
+    if (k < 0) { k = m.userData.dentI; m.userData.dentI = (k + 1) % 4; u.uDent.value[k].set(x, y, z, 0); }
+    const d = u.uDent.value[k]; d.w = Math.min(1, d.w + amt);
+    u.uDirt.value = Math.min(1, u.uDirt.value + amt * 0.08);
+  }
 }
 // phones: clearcoat (2nd specular lobe) is the most expensive pixel in the game -> standard PBR lookalike
 export function setCheapMats(on) {
@@ -66,7 +119,7 @@ PROF.hatch = { yb: [[-1, 0.44], [-0.9, 0.32], [0.86, 0.32], [1, 0.42]], belt: [[
 PROF.muv = { yb: [[-1, 0.48], [-0.93, 0.38], [0.9, 0.38], [1, 0.48]], belt: [[-1, 1.02], [-0.94, 1.07], [0.45, 1.04], [0.82, 0.93], [1, 0.76]], wf: [[-1, 0.93], [-0.94, 0.99], [0.82, 1], [1, 0.9]], gh: [-0.95, -0.9, 0.3, 0.52], roofW: 0.86, n: 6 };
 PROF.super = { ...PROF.sports, yb: [[-1, 0.34], [-0.9, 0.2], [0.88, 0.2], [1, 0.26]], belt: [[-1, 0.66], [-0.85, 0.72], [-0.4, 0.74], [0.3, 0.66], [0.8, 0.56], [1, 0.42]] };
 
-function loftLower(L, W, P, S = 26, K = 18) {
+function loftLower(L, W, P, S = 44, K = 30) {
   const pos = [], idx = [];
   for (let s = 0; s <= S; s++) {
     const u = -1 + 2 * s / S, z = u * L / 2;
@@ -266,7 +319,8 @@ export function buildCar(type, s, color, LIGHT_MAT, TAIL_MAT, SIREN) {
   else if (base === 'tractor') { buildTractor(ctx); rider = makeRider(s, 'farmer'); rider.position.set(0, 0.9, -s.len * 0.12 - (s.trolley ? -s.len * 0.18 : 0)); }
   else {
     const g = carGeos(type, s);
-    const pm = paintMat(color), tm = paintMat(s.twoTone || color);
+    const dirt = s.commercial ? 0.25 + Math.random() * 0.45 : Math.random() < 0.6 ? Math.random() * 0.35 : 0;
+    const pm = wearPaint(paintMat(color), dirt), tm = s.twoTone ? wearPaint(paintMat(s.twoTone), dirt) : pm;
     paints.push(add(g.lower, pm));
     const cab = add(g.cabin, [tm, CM.glass, CM.pillar]); paints.push(cab); glasses.push(cab);
     add(g.trim, CM.trim); add(g.mirrors, pm); add(g.lights, LIGHT_MAT, false); add(g.tails, TAIL_MAT, false); add(g.chrome, CM.chrome, false); add(g.plate, plateMat(s), false); add(g.interior, CM.interior, false); add(g.gaps, CM.gap, false); add(g.lens, CM.lens, false); add(g.amber, CM.amber, false);
