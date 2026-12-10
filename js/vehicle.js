@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp, angDiff, rng, pick } from './toon.js';
 import { buildCar, CM, paintMat } from './carmodel.js';
+import { vmReady, vmMat, onVehModel } from './vehmodels.js';
 import { G } from './state.js';
 import { stepPhys } from './carphys.js';
 import { groundAt, collideWorld, railClamp, surf, isLand, WATER_Y, BOUNDS } from './city.js';
@@ -17,15 +18,18 @@ export const SIREN = { red: new THREE.MeshBasicMaterial({ color: new THREE.Color
 // model pool: traffic constantly spawns/despawns cars; rebuilding 20-30 meshes each time caused 10 ms hitches
 const POOL = new Map();
 function recolor(m, color) {
-  if (m.color === color) return; const from = paintMat(m.color), to = paintMat(color);
+  if (m.color === color) return;
+  if (m.vm) { for (const o of m.paints) o.material = vmMat(m.vm, color); for (const w of m.wheels) w.children[0].material = vmMat(m.vm, color); m.color = color; return; } const from = paintMat(m.color), to = paintMat(color);
   m.grp.traverse(o => { if (!o.isMesh) return; if (o.material === from) o.material = to; else if (Array.isArray(o.material) && o.material.includes(from)) o.material = o.material.map(x => x === from ? to : x); });
   m.color = color;
 }
 function carModel(type, color) {
   const arr = POOL.get(type);
+  while (arr && arr.length && arr[arr.length - 1].pending && vmReady(arr[arr.length - 1].pending)) arr.pop(); // stale placeholder
   if (arr && arr.length) { const m = arr.pop(); recolor(m, color); m.grp.rotation.set(0, 0, 0); m.body.rotation.set(0, 0, 0); m.body.position.set(0, 0, 0); m.grp.visible = true; if (m.siren) m.siren.visible = true; return m; }
   const m = buildCar(type, SPECS[type], color, LIGHT_MAT, TAIL_MAT, SIREN); m.color = color; return m;
 }
+onVehModel((k) => { for (const v of G.vehicles || []) if (v.model?.pending === k) v.swapModel(); });
 export function prewarmCars(list) { for (const [type, n] of list) { if (!POOL.has(type)) POOL.set(type, []); const a = POOL.get(type); while (a.length < n) { const c = SPECS[type].colors[a.length % SPECS[type].colors.length]; const m = buildCar(type, SPECS[type], c, LIGHT_MAT, TAIL_MAT, SIREN); m.color = c; a.push(m); } } }
 
 // ------------------------------------------------------------------ skid marks (ring buffer of quads)
@@ -168,13 +172,14 @@ export class Vehicle {
   // soft-body-ish damage: push body vertices inward around the impact point (per-vehicle geometry copy)
   dent(wx, wz, force) {
     if (!this.paints || (this.distToCam || 0) > 60 || force < 6) return;
+    this.dentSum = (this.dentSum || 0) + force; if (this.dentSum > 400) return; // crushed enough: stop deforming (overlap spam)
     const ch = Math.cos(this.heading), sh = Math.sin(this.heading); const dx = wx - this.pos.x, dz = wz - this.pos.z;
-    const lx = dx * ch - dz * sh, lz = dx * sh + dz * ch; // world -> body local
-    const amt = Math.min(0.28, (force - 5) * 0.012), R = 0.55 + Math.min(0.6, force * 0.02);
+    const lx0 = dx * ch - dz * sh, lz0 = dx * sh + dz * ch; // world -> body local
+    const amt0 = Math.min(0.28, (force - 5) * 0.012), R0 = 0.55 + Math.min(0.6, force * 0.02);
     for (const m of this.paints) {
       if (!m.geometry || !m.geometry.attributes.position) continue;
       if (!m.userData.own) { m.geometry = m.geometry.clone(); m.userData.own = true; }
-      const P = m.geometry.attributes.position; const a = P.array; let ch2 = false;
+      const P = m.geometry.attributes.position; const a = P.array; let ch2 = false; const kk = m.userData.k || 1; const lx = lx0 / (m.userData.kx || 1), lz = lz0 / (m.userData.kz || 1), amt = amt0 / kk, R = R0 / kk;
       for (let i = 0; i < a.length; i += 3) { const ex = a[i] - lx, ez = a[i + 2] - lz; const d = Math.hypot(ex, ez); if (d > R) continue; const f = (1 - d / R) ** 2 * amt; a[i] -= Math.sign(a[i]) * f * 0.6 * Math.min(1, Math.abs(lx) / (this.spec.wid / 2)); a[i + 2] -= Math.sign(a[i + 2]) * f * Math.min(1, Math.abs(lz) / (this.spec.len / 2)); a[i + 1] -= f * 0.25; ch2 = true; }
       if (ch2) { P.needsUpdate = true; m.geometry.computeVertexNormals(); }
     }
@@ -193,6 +198,14 @@ export class Vehicle {
     if (on === this.lod || !this.model?.detail) return; this.lod = on;
     for (const d of this.model.detail) d.visible = !on;
     for (const w of this.wheels) w.children[0].castShadow = !on;
+  }
+  swapModel() {
+    if (this.dead || this.removed) return; const g = this.mesh;
+    G._forceVK = this.model?.pending; const m = buildCar(this.type, this.spec, this.color, LIGHT_MAT, TAIL_MAT, SIREN); G._forceVK = null; m.color = this.color; if (!m.vm) return;
+    const rv = this.rider?.visible;
+    for (const c of [...g.children]) g.remove(c); for (const c of [...m.grp.children]) g.add(c); m.grp = g; // keep the same group (pos vector is shared everywhere)
+    this.body = m.body; this.wheels = m.wheels; this.siren = m.siren; this.paints = m.paints; this.glasses = m.glasses; this.model = m; this.lod = false;
+    this.rider = m.rider; if (this.rider) this.rider.visible = !!rv;
   }
   remove() {
     G.scene.remove(this.mesh);

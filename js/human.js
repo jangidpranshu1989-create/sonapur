@@ -387,13 +387,20 @@ export function animHuman(h, dt, s) {
     if (!h.prevDead) { const d = h.act('Death01'); d.reset(); d.setLoop(THREE.LoopOnce, 1); d.clampWhenFinished = true; d.play(); h.prevDead = true; }
     target.Death01F = 1;
   } else {
-    h.prevDead = false;
+    h.prevDead = false; if (!(s.air || s.jumpPrep || s.land)) h.jph = null;
     if (s.swim) target[sp > 0.5 ? 'Swim_Fwd_LoopF' : 'Swim_Idle_LoopF'] = 1;
     else if (s.sit || s.drive) target[s.drive ? 'Driving_LoopF' : s.sitTalk ? 'Sitting_Talking_LoopF' : 'Sitting_Idle_LoopF'] = 1;
     else if (s.kneel) target.Fixing_KneelingF = 1;
     else if (s.dance) target.Dance_LoopF = 1;
     else if (s.cower) target.Crouch_Idle_LoopF = 1;
-    else if (s.air) target.Jump_LoopF = 1;
+    else if (s.air || s.jumpPrep || s.land) {
+      // one-shot jump phases: wind-up -> airborne loop -> land / roll
+      const ph = s.jumpPrep ? 'Jump_Start' : s.air ? 'Jump_Loop' : s.land >= 2 ? 'Roll' : 'Jump_Land';
+      if (h.jph !== ph) { h.jph = ph; if (ph !== 'Jump_Loop') { const a = h.act(ph, 'F'); a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.timeScale = ph === 'Jump_Start' ? 2.2 : ph === 'Roll' ? 1.25 : s.land >= 1.5 ? 1 : 1.8; a.play(); } }
+      target[ph + 'F'] = 1;
+      // soft landings blend straight back into the run
+      if (ph === 'Jump_Land' && s.land < 1.5 && sp > 1) { const lw = locoWeights(sp); for (let i = 0; i < 4; i++) if (lw[i]) target[LOCO[i][0] + 'F'] = lw[i] * 0.6; target.Jump_LandF = 0.4; }
+    }
     else {
       const lw = locoWeights(sp);
       const aiming = s.aim || s.punch > 0 || s.wave || (h.gun.visible && h.look.armed !== false);
@@ -426,7 +433,7 @@ export function animHuman(h, dt, s) {
   for (const key in target) if (!(key in W)) W[key] = 0;
   for (const key in W) {
     const tw = target[key] || 0;
-    W[key] += (tw - W[key]) * (key.startsWith('Death') || key.startsWith('Punch') ? Math.min(1, k * 2.5) : k);
+    W[key] += (tw - W[key]) * (key.startsWith('Death') || key.startsWith('Punch') || key.startsWith('Jump') || key.startsWith('Roll') ? Math.min(1, k * 2.5) : k);
     if (W[key] < 0.002 && !tw) W[key] = 0;
     const part = key.slice(-1), name = key.slice(0, -1);
     h.act(name, part).setEffectiveWeight(W[key]);

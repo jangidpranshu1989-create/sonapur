@@ -1,5 +1,6 @@
 // Photoreal rendering: physical sky, IBL, soft shadows, fog, water, clouds, post-processing
 import * as THREE from 'three';
+import { VM_NIGHT } from './vehmodels.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -161,7 +162,7 @@ export function dayNight(center) {
   const su = R.sky.material.uniforms;
   su.sunPosition.value.copy(sunDir);
   su.turbidity.value = lerp(A[7], B[7], t);
-  const night = clamp(1 - (el + 0.06) / 0.2, 0, 1); G.night = night;
+  const night = clamp(1 - (el + 0.06) / 0.2, 0, 1); G.night = night; VM_NIGHT.value = night;
   // sun or moon as key light
   const day = el > -0.05;
   const kd = day ? sunDir : R.moonDir;

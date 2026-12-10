@@ -63,7 +63,9 @@ export const PlayerCtl = {
     if (sprint) sp = 6.6 * (0.9 + G.skills.stamina / 1000) * (1 - Math.max(0, fat - 0.3) * 0.35);
     if (P.weapon === 'rifle' || P.weapon === 'shotgun') sp *= 0.92;
     if (mag > 0.05) { const turn = Math.abs(angDiff(P.heading, Math.atan2(wx, wz))); if (turn > 1.6 && P.anim.speed > 3) sp *= 0.45; }
-    P.accel = sp > P.anim.speed ? (sprint ? 6 : 8) : 10; P.turnRate = sprint ? 6 : 9;
+    // human inertia: ~0.5 s to reach a sprint, ~0.35 s to stop; tighter turns at walking pace
+    P.accel = sp > P.anim.speed ? (sprint ? 4.2 : 6.5) : (P.anim.speed > 5 ? 5.5 : 8); P.turnRate = P.anim.speed > 5 ? 4.8 : P.anim.speed > 2.5 ? 7.5 : 11;
+    if (P.jumpPrep > 0) sp *= 0.6;
     if (G.hunger < 10) sp *= 0.8;
     const aiming = this.aimT > 0 && P.weapon !== 'fists';
     if (aiming) sp *= 0.6;
@@ -72,7 +74,9 @@ export const PlayerCtl = {
     P.anim.aim = aiming; P.anim.twoHand = P.weapon === 'smg' || P.weapon === 'shotgun' || P.weapon === 'rifle';
     P.anim.aimPitch = clamp(-G.camPitch, -0.6, 0.6);
     if (P.anim.speed > 1 && !P.air) { this.stepT -= dt * P.anim.speed; if (this.stepT < 0) { this.stepT = 2.2; G.audio?.step(); } G.stats.distWalked += P.anim.speed * dt; }
-    if (canAct && Input.take('jump') && !P.air && !P.swim) { P.vy = 7.2; P.pos.y += 0.05; P.air = true; }
+    // jump: short knee-bend wind-up, then take-off (~0.75 m standing, a bit higher + longer with run-up)
+    if (canAct && Input.take('jump') && !P.air && !P.swim && !(P.jumpPrep > 0) && !(P.landT > 0.15)) P.jumpPrep = 0.13;
+    if (P.jumpPrep > 0) { P.jumpPrep -= dt; if (P.jumpPrep <= 0 && !P.air) { const run = Math.min(1, P.anim.speed / 6.6); P.vy = 4.7 + run * 0.6; P.pos.y += 0.04; P.air = true; P.airT = 0; P.vel.x *= 1.04; P.vel.y *= 1.04; G.audio?.step?.(); } }
     if (P.swim && !this.wasSwim) G.audio?.splash(); this.wasSwim = P.swim;
     actorVsVehicles(P, dt);
     // enter vehicle

@@ -41,7 +41,9 @@ export class Actor {
   center() { return { x: this.pos.x, y: this.pos.y + 1.15, z: this.pos.z }; }
   // move toward world direction (wx,wz) normalized at speed m/s
   move(dt, wx, wz, speed, face = true) {
-    const acc = this.air ? 3 : (this.accel || 14);
+    // real-world feel: almost no steering in the air (momentum carries), landing / roll bleeds speed
+    const acc = this.air ? 0.7 : (this.accel || 14) * (this.landT > 0 ? 0.35 : 1);
+    if (this.landT > 0) speed *= this.rollT > 0 ? 1.15 : 0.45;
     const tx = wx * speed, tz = wz * speed;
     this.vel.x += (tx - this.vel.x) * Math.min(1, acc * dt);
     this.vel.y += (tz - this.vel.y) * Math.min(1, acc * dt);
@@ -51,6 +53,8 @@ export class Actor {
     const sp = Math.hypot(this.vel.x, this.vel.y);
     if (face && sp > 0.3) this.heading += angDiff(this.heading, Math.atan2(this.vel.x, this.vel.y)) * Math.min(1, dt * (this.turnRate || 12));
     this.anim.speed = sp * sw;
+    if (this.landT > 0) this.landT -= dt; if (this.rollT > 0) this.rollT -= dt;
+    this.anim.air = this.air && (this.airT || 0) > 0.08; this.anim.vy = this.vy; this.anim.land = this.landT > 0 ? (this.rollT > 0 ? 2 : this.landHard ? 1.5 : 1) : 0; this.anim.jumpPrep = this.jumpPrep > 0;
   }
   physics(dt) {
     const gy = groundAt(this.pos.x, this.pos.z, this.pos.y);
@@ -60,8 +64,14 @@ export class Actor {
     } else {
       this.swim = false;
       if (this.pos.y > gy + 0.05 || this.vy > 0) {
-        this.vy -= 22 * dt; this.pos.y += this.vy * dt; this.air = true;
-        if (this.pos.y <= gy) { if (this.vy < -16) this.damage((-this.vy - 14) * 6, 'fall'); this.pos.y = gy; this.vy = 0; this.air = false; }
+        this.vy -= 15.5 * dt; this.pos.y += this.vy * dt; if (!this.air) this.airT = 0; this.air = true; this.airT = (this.airT || 0) + dt; // g a bit above 9.81 = GTA-style weight
+        if (this.pos.y <= gy) {
+          const iv = -this.vy; const hsp = Math.hypot(this.vel.x, this.vel.y);
+          if (iv > 13.5) this.damage((iv - 12) * 7, 'fall');
+          // landing: soft hop -> quick knee bend; big drop at speed -> roll; big drop standing -> heavy land
+          if (this.airT > 0.12) { if (iv > 9 && hsp > 3.5 && !this.dead) { this.rollT = 0.75; this.landT = 0.75; } else this.landT = iv > 9 ? 0.55 : iv > 5 ? 0.22 : 0.1; this.landHard = iv > 9; }
+          this.pos.y = gy; this.vy = 0; this.air = false;
+        }
       } else { this.pos.y = gy; this.vy = 0; this.air = false; }
       if (this.pos.y < gy - 0.5 && this.pos.y > gy - 3) this.pos.y = gy; // climbing out of water at quay
     }
@@ -96,7 +106,11 @@ export class Actor {
     this.h.dist = this.distToCam || 0; this.h.hurt = this.hurtT > 0;
     animHuman(this.h, dt, this.anim);
     if (this.anim.punch > 0) this.anim.punch = Math.max(0, this.anim.punch - dt * 3.2);
-    this.mesh.rotation.y = this.heading;
+    // body lean into turns (centripetal) + slight forward lean when accelerating hard
+    const yr = angDiff(this.prevHead ?? this.heading, this.heading) / Math.max(dt, 1e-3); this.prevHead = this.heading;
+    const spd = this.anim.speed || 0; const wantL = this.air || this.swim ? 0 : clamp(-yr * spd * 0.035, -0.28, 0.28);
+    this.leanZ = (this.leanZ || 0) + (wantL - (this.leanZ || 0)) * Math.min(1, dt * 8);
+    this.mesh.rotation.order = 'YXZ'; this.mesh.rotation.y = this.heading; this.mesh.rotation.z = this.leanZ;
     const vis = this.distToCam < G.q.outlineDist;
     for (const o of this.h.outlines) if (o) o.visible = vis;
   }

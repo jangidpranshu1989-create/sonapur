@@ -6,6 +6,7 @@ import { updateWorld } from './delhi/world.js';
 import { NET } from './delhi/net.js';
 import { toon, OUTLINE, canvasTex, clamp, lerp, angDiff, B } from './toon.js';
 import { vehicleCollisions, Vehicle, LIGHT_MAT, TAIL_MAT, prewarmCars } from './vehicle.js';
+import { preloadModels } from './vehmodels.js';
 import { setCheapMats } from './carmodel.js';
 import { initRender, resizeRender, dayNight, updateRender, renderFrame, addLampGlows, R } from './render.js';
 import { loadHumanAssets } from './human.js';
@@ -319,6 +320,9 @@ async function build() {
   FX.init(scene); Weather.init(); Venues.init(); G.life = Life; if (res.glows) addLampGlows(res.glows);
   progress(0.9, 'Kirdaar taiyaar ho rahe hain…');
   await loadHumanAssets((p) => progress(0.9 + p * 0.08));
+  // v7: real vehicle models for the commonest traffic first (rest stream in while you play)
+  progress(0.98, 'Gaadiyan aa rahi hain…');
+  await Promise.race([preloadModels(['hatch_swift', 'hatch_alto', 'sedan_dzire', 'suv_creta', 'rickshaw', 'bike_splendor', 'scooter_activa', 'muv_innova', 'bus', 'truck', 'police', 'taxi', 'sedan', 'suv', 'van', 'erick']), new Promise(r => setTimeout(r, 12000))]);
   prewarmPeds(G.q.tier === 'lite' ? 8 : 12); prewarmCars([['police', 2], ['taxi', 2], ['rickshaw', 2], ['sedan', 2], ['suv', 1], ['van', 1]]);
   createPlayer(POI.station.x - 6, POI.station.z - 0.5);
   G.player.heading = G.camYaw = Math.atan2(20, -12);

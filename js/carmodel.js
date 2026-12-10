@@ -1,5 +1,6 @@
 // Procedural realistic vehicle models: lofted bodies, PBR clearcoat paint, glass, alloy wheels
 import * as THREE from 'three';
+import { modelKeyFor, vmReady, vmLoad, buildFromModel } from './vehmodels.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -246,7 +247,17 @@ export function buildCar(type, s, color, LIGHT_MAT, TAIL_MAT, SIREN) {
   const paints = [], glasses = [], wheels = []; const base = s.base || type; let rider = null;
   const add = (geo, mat, cast = true, tgt = body) => { const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = false; tgt.add(m); return m; };
   const ctx = { s, color, body, add, paints, glasses, wheels, LIGHT_MAT, TAIL_MAT, grp };
-  if (base === 'rickshaw') { buildRickshaw(s, color, body, add, paints, wheels, LIGHT_MAT, TAIL_MAT, grp); rider = makeRider(s, 'auto'); rider.position.set(0, 0.62, s.len * 0.1); }
+  const vk = modelKeyFor(type, s, color, !!s._stable); let vm = null, pending = null;
+  if (vk && vmReady(vk)) vm = buildFromModel(vk, s, color, grp, body); else if (vk) { vmLoad(vk); pending = vk; }
+  if (vm) {
+    paints.push(...vm.paints); wheels.push(...vm.wheels);
+    if (base === 'rickshaw' || base === 'erick') { rider = makeRider(s, 'auto'); rider.position.set(0, base === 'erick' ? 0.42 : 0.55, s.len * 0.1); }
+    else if (base === 'bike' || base === 'scooter') { rider = makeRider(s, base); rider.position.set(0, 0, base === 'scooter' ? -0.12 : -0.05); }
+    else if (base === 'tractor' && !s.jcb && !s.roller) { rider = makeRider(s, 'farmer'); rider.position.set(0, 0.9, -s.len * 0.12 - (s.trolley ? -s.len * 0.18 : 0)); }
+    if (s.beacon) { add(new THREE.SphereGeometry(0.09, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2).translate(0.25, vm.h, 0.05 * s.len), SIREN.red, false); add(new THREE.CylinderGeometry(0.1, 0.12, 0.12, 16).translate(0.25, vm.h - 0.04, 0.05 * s.len), CM.chrome, false); }
+    if (s.roofSign && type !== 'taxi') add(RB(0.5, 0.16, 0.28, 0, vm.h + 0.06, -0.05 * s.len, 0.03), paintMat('#ffd60a'));
+  }
+  else if (base === 'rickshaw') { buildRickshaw(s, color, body, add, paints, wheels, LIGHT_MAT, TAIL_MAT, grp); rider = makeRider(s, 'auto'); rider.position.set(0, 0.62, s.len * 0.1); }
   else if (base === 'bus') buildBus(s, color, body, add, paints, glasses, wheels, LIGHT_MAT, TAIL_MAT, grp);
   else if (base === 'bike' || base === 'scooter') { buildTwoWheeler(ctx); rider = makeRider(s, base); rider.position.set(0, 0, base === 'scooter' ? -0.12 : -0.05); }
   else if (base === 'erick') { buildErick(ctx); rider = makeRider(s, 'auto'); rider.position.set(0, 0.42, s.len * 0.12); }
@@ -278,14 +289,14 @@ export function buildCar(type, s, color, LIGHT_MAT, TAIL_MAT, SIREN) {
     const A = s.siren === 'amb' ? SIREN.blue : SIREN.red, B = s.siren === 'fire' ? SIREN.red : SIREN.blue;
     const r = new THREE.Mesh(RB(two ? 0.1 : 0.48, 0.12, two ? 0.1 : 0.26, two ? -0.12 : -0.27, 0.08, 0, 0.04), A); const b = new THREE.Mesh(RB(two ? 0.1 : 0.48, 0.12, two ? 0.1 : 0.26, two ? 0.12 : 0.27, 0.08, 0, 0.04), B);
     siren.add(r, b); if (!two) siren.add(new THREE.Mesh(RB(1.1, 0.08, 0.3, 0, 0, 0, 0.03), CM.trim));
-    const sy = base === 'truck' ? s.h * 0.92 : base === 'bike' ? 0.95 : s.h + 0.04; const sz = base === 'truck' ? s.len / 2 - 1.2 : base === 'bike' ? -0.85 : base === 'tempo' ? s.len * 0.18 : -0.05 * s.len;
+    const SH = vm ? vm.h : s.h; const sy = vm && base !== 'bike' ? SH - 0.04 : base === 'truck' ? SH * 0.92 : base === 'bike' ? 0.95 : s.h + 0.04; const sz = base === 'truck' ? s.len / 2 - 1.2 : base === 'bike' ? -0.85 : base === 'tempo' ? s.len * 0.18 : -0.05 * s.len;
     siren.position.set(0, sy, sz); body.add(siren);
   }
   // LOD set: small parts hidden when the car is far away (saves ~12-18 draw calls per distant car)
   const detail = [], DET = new Set([CM.chrome, CM.interior, CM.alloy, CM.trim, CM.gap, CM.lens, CM.amber, CM.disc, CM.caliper]);
   grp.traverse(o => { if (o.isMesh && !Array.isArray(o.material) && (DET.has(o.material) || o.material.userData?.plate) && o.parent !== siren && !(rider && isChild(o, rider))) detail.push(o); });
   for (const w of wheels) for (const c of w.children) if (c.isGroup) detail.push(c);
-  return { grp, body, wheels, siren, paints, glasses, detail, rider, base };
+  return { grp, body, wheels, siren, paints, glasses, detail, rider, base, vm: vm ? vk : null, pending };
 }
 const isChild = (o, p) => { while (o) { if (o === p) return true; o = o.parent; } return false; };
 
