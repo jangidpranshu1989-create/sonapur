@@ -37,6 +37,8 @@ export const PlayerCtl = {
     const P = G.player; if (!P || P.dead) { if (P) { P.physics(dt); P.animate(dt); } return; }
     const canAct = G.mode === 'play';
     Input.update();
+    this.tickDoors(dt);
+    if (this.seq) { this.runSeq(dt); P.distToCam = 0; P.animate(dt); return; }
     if (P.vehicle) this.drive(dt, canAct); else this.foot(dt, canAct);
     // weapons
     if (canAct && Input.take('weapon')) this.cycleWeapon();
@@ -46,6 +48,7 @@ export const PlayerCtl = {
     if (this.aimT > 0) this.aimT -= dt;
     G.armor = P.armor;
     P.distToCam = 0; P.animate(dt);
+    if (P.vehicle && this.canSeat(P.vehicle)) { this.placeInSeat(P.vehicle); P.mesh.rotation.set((P.vehicle.pitch || 0) - 0.2, P.heading, P.vehicle.roll || 0, 'YXZ'); }
     G.combat = this.aimT > 0 || G.actors.some(a => a.hostile && !a.dead && a.alerted && Math.hypot(a.pos.x - P.pos.x, a.pos.z - P.pos.z) < 50);
   },
   foot(dt, canAct) {
@@ -80,13 +83,62 @@ export const PlayerCtl = {
     if (P.swim && !this.wasSwim) G.audio?.splash(); this.wasSwim = P.swim;
     actorVsVehicles(P, dt);
     // enter vehicle
-    if (canAct && Input.take('enter')) { const v = this.nearCar(); if (v) this.enter(v); }
+    if (canAct && Input.take('enter')) { const v = this.nearCar(); if (v) this.beginEnter(v); }
     // punch auto-face
   },
   nearCar() {
     const P = G.player; let best = null, bd = 5.2;
     for (const v of G.vehicles) { if (v.dead && v.burn > 0) continue; const d = Math.hypot(v.pos.x - P.pos.x, v.pos.z - P.pos.z) - v.spec.len * 0.25; if (d < bd && Math.abs(v.pos.y - P.pos.y) < 2.5 && !v.noEnter) { bd = d; best = v; } }
     return best;
+  },
+  // ---- GTA / Indian Bike Driving 3D style get-in: walk to the driver door, door swings open, sit, door shuts
+  doors: new Set(),
+  setDoor(v, open) { const d = v?.model?.door; if (!d) return; v.doorWant = open; this.doors.add(v); },
+  tickDoors(dt) {
+    for (const v of this.doors) {
+      const d = v.model?.door; if (!d || v.removed) { this.doors.delete(v); continue; }
+      const u = d.userData, want = v.doorWant || 0, was = u.open;
+      // hinge spring: opens with a little overshoot, slams shut
+      u.vel = (u.vel || 0) + ((want - u.open) * 140 - (u.vel || 0) * 15) * dt; u.open = Math.max(0, Math.min(1.08, u.open + u.vel * dt));
+      if (want === 0 && u.open <= 0.001 && was > 0.001) { u.open = 0; u.vel = 0; G.audio?.door?.(); }
+      d.rotation.y = -u.side * u.open * 1.12;
+      if (want === 0 && u.open === 0) this.doors.delete(v);
+    }
+  },
+  seatOf(v) { // body-local seat (root of the seated rig) behind the steering wheel
+    const u = v.model.door.userData; return new THREE.Vector3(u.x * 0.42, Math.max(-0.1, Math.min(0.45, u.y1 - 1.19)), u.zc - u.len * 0.2);
+  },
+  doorPoint(v) { const u = v.model.door.userData; return new THREE.Vector3(u.x + u.side * 0.62, 0, u.zc - u.len * 0.15); },
+  canSeat(v) { return !!v?.model?.door && !v.two && !v.dead; },
+  beginEnter(v) {
+    const P = G.player;
+    if (!this.canSeat(v) || v.driver === 'ai' || Math.abs(v.speed) > 1.5) { this.enter(v); if (this.canSeat(v)) { this.setDoor(v, 1); setTimeout(() => this.setDoor(v, 0), 450); this.placeInSeat(v); } return; }
+    v.mesh.updateMatrixWorld(true);
+    const T = v.mesh.localToWorld(this.doorPoint(v)); T.y = P.pos.y;
+    this.seq = { v, ph: 'walk', t: 0, T, from: null };
+    P.anim.aim = false; this.aimT = 0;
+  },
+  runSeq(dt) {
+    const P = G.player, S = this.seq, v = S.v; S.t += dt;
+    if (v.dead || v.removed || (v.driver && v.driver !== 'player')) { this.seq = null; this.setDoor(v, 0); P.anim.drive = false; return; }
+    v.mesh.updateMatrixWorld(true);
+    if (S.ph === 'walk') {
+      const dx = S.T.x - P.pos.x, dz = S.T.z - P.pos.z, d = Math.hypot(dx, dz);
+      if (d < 0.25 || S.t > 2.2 || Input.take('enter')) { P.pos.x = S.T.x; P.pos.z = S.T.z; P.move(dt, 0, 0, 0, true); S.ph = 'open'; S.t = 0; this.setDoor(v, 1); G.audio?.door?.(); }
+      else { P.move(dt, dx / d, dz / d, Math.min(3.4, 1.2 + d * 1.6), true); actorVsVehicles(P, dt); }
+    } else if (S.ph === 'open') { // reach for the handle, door swings out
+      P.move(dt, 0, 0, 0, false); P.heading += angDiff(P.heading, v.heading + Math.PI) * Math.min(1, dt * 10); P.anim.interact = S.t < 0.35;
+      if (S.t > 0.42) { S.ph = 'in'; S.t = 0; S.from = P.pos.clone(); S.h0 = P.heading; P.anim.interact = false; P.anim.drive = true; P.anim.speed = 0; }
+    } else if (S.ph === 'in') { // duck + slide in: arc from the door into the seat, turning to face forward
+      const k = Math.min(1, S.t / 0.62), e = k * k * (3 - 2 * k); const seat = v.mesh.localToWorld(this.seatOf(v));
+      P.pos.lerpVectors(S.from, seat, e); P.pos.y += Math.sin(e * Math.PI) * 0.12; P.heading = S.h0 + angDiff(S.h0, v.heading) * e;
+      if (k >= 1) { S.ph = 'close'; S.t = 0; this.setDoor(v, 0); this.enter(v); this.placeInSeat(v); }
+    } else if (S.ph === 'close') { this.placeInSeat(v); if (S.t > 0.3) { this.seq = null; } }
+  },
+  placeInSeat(v) {
+    const P = G.player; if (!this.canSeat(v)) return;
+    v.mesh.updateMatrixWorld(true); P.mesh.visible = G.settings.cam !== 2; P.anim.drive = true; P.anim.speed = 0; P.anim.aim = false;
+    const seat = v.mesh.localToWorld(this.seatOf(v)); P.pos.copy(seat); P.heading = v.heading; P.mesh.scale.setScalar(0.93);
   },
   enter(v) {
     const P = G.player;
@@ -102,7 +154,7 @@ export const PlayerCtl = {
     v.parked = false; v.driver = 'player'; v.ai = null; v.persistent = true; v.sirenOn = false;
     if (G.lastCar && G.lastCar !== v && !G.lastCar.mission) G.lastCar.persistent = false;
     G.lastCar = v;
-    P.vehicle = v; P.mesh.visible = false; P.anim.aim = false;
+    P.vehicle = v; P.mesh.visible = this.canSeat(v) && G.settings.cam !== 2; P.anim.aim = false;
     document.body.classList.add('driving'); G.audio?.door?.(); setTimeout(() => G.audio?.setStation && G.ui?.radioName?.(G.audio.STATIONS[G.audio.station], G.audio.nowPlaying?.()), 900);
     G.camYaw = v.heading;
     G.audio?.ui();
@@ -111,6 +163,8 @@ export const PlayerCtl = {
     const P = G.player, v = P.vehicle; if (!v) return;
     const rx = -Math.cos(v.heading), rz = Math.sin(v.heading);
     let x = v.pos.x - rx * (v.spec.wid / 2 + 0.9), z = v.pos.z - rz * (v.spec.wid / 2 + 0.9);
+    if (this.canSeat(v)) { v.mesh.updateMatrixWorld(true); const T = v.mesh.localToWorld(this.doorPoint(v)); x = T.x; z = T.z; this.setDoor(v, 1); setTimeout(() => this.setDoor(v, 0), 650); }
+    P.anim.drive = false; P.mesh.scale.setScalar(1);
     if (groundAt(x, z, v.pos.y) < -10 && groundAt(v.pos.x + rx * 3, v.pos.z + rz * 3, v.pos.y) > -10) { x = v.pos.x + rx * 3; z = v.pos.z + rz * 3; }
     P.pos.set(x, v.pos.y + 0.2, z); P.vel.set(0, 0); P.vy = 0; P.heading = v.heading;
     v.driver = null; P.vehicle = null; P.mesh.visible = true; document.body.classList.remove('driving'); G.audio?.door?.();

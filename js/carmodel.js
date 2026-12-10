@@ -350,7 +350,7 @@ export function buildCar(type, s, color, LIGHT_MAT, TAIL_MAT, SIREN) {
   const detail = [], DET = new Set([CM.chrome, CM.interior, CM.alloy, CM.trim, CM.gap, CM.lens, CM.amber, CM.disc, CM.caliper]);
   grp.traverse(o => { if (o.isMesh && !Array.isArray(o.material) && (DET.has(o.material) || o.material.userData?.plate) && o.parent !== siren && !(rider && isChild(o, rider))) detail.push(o); });
   for (const w of wheels) for (const c of w.children) if (c.isGroup) detail.push(c);
-  return { grp, body, wheels, siren, paints, glasses, detail, rider, base, vm: vm ? vk : null, pending };
+  return { grp, body, wheels, siren, paints, glasses, detail, rider, base, vm: vm ? vk : null, pending, door: vm?.door || null, lodGrp: vm?.lod || null };
 }
 const isChild = (o, p) => { while (o) { if (o === p) return true; o = o.parent; } return false; };
 

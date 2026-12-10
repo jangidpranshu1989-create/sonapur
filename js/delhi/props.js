@@ -120,16 +120,29 @@ export function makeProps() {
   P.build = (group, lowTier) => buildInstances(P, group, lowTier);
   return P;
 }
+// spatial chunks (Unity-style culling): one InstancedMesh per 128 m cell so frustum culling works,
+// plus a per-type draw distance (world.js hides chunks beyond it). Small clutter fades out first.
+const CELL = 128; const CULL = new Map();
 function inst(group, geo, mat, arr, set, shadow, col) {
   if (!arr.length) return null;
-  const m = new THREE.InstancedMesh(geo, mat, arr.length);
-  arr.forEach((a, i) => { set(a); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); if (col) m.setColorAt(i, col(a)); });
-  m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
-  m.computeBoundingSphere(); m.castShadow = !!shadow; m.receiveShadow = false; group.add(m); return m;
+  const cells = new Map();
+  arr.forEach((a) => { set(a); const k = Math.floor(dummy.position.x / CELL) + ',' + Math.floor(dummy.position.z / CELL); (cells.get(k) || cells.set(k, []).get(k)).push(a); });
+  const cull = CULL.get(geo) || 300; let first = null;
+  for (const list of cells.values()) {
+    const m = new THREE.InstancedMesh(geo, mat, list.length);
+    list.forEach((a, i) => { set(a); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); if (col) m.setColorAt(i, col(a)); });
+    m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    m.computeBoundingSphere(); m.castShadow = !!shadow; m.receiveShadow = false; m.matrixAutoUpdate = false;
+    const bs = m.boundingSphere; m.userData.cull = cull; m.userData.cx = bs.center.x; m.userData.cz = bs.center.z; m.userData.cr = bs.radius;
+    group.add(m); first = first || m;
+  }
+  return first;
 }
 const _col = new THREE.Color();
 function buildInstances(P, group, lowTier) {
   const SH = G.q.shadows && !lowTier;
+  const F = Math.min(1, (G.q.fogFar || 760) / 760);
+  for (const [k, d] of [['trunk', 460], ['crownA', 460], ['crownB', 460], ['crownC', 460], ['fill', 200], ['lamp0', 320], ['lamp1', 320], ['lamp2', 320], ['pole', 380], ['cow', 110], ['stall0', 170], ['stall1', 170], ['stall2', 170], ['shelter', 200], ['boardFrame', 260], ['tank0', 170], ['tank1', 170], ['dish', 130], ['car', 230]]) if (PROPS[k]) CULL.set(PROPS[k], d * (0.6 + 0.4 * F));
   const tset = ([x, z, s, ty]) => { dummy.position.set(x, 0, z); dummy.rotation.set(0, (x * 13 + z) % 6, 0); dummy.scale.setScalar(s * (ty === 1 ? 1.35 : 1)); };
   inst(group, PROPS.trunk, M.bark, P.trees, tset, SH);
   const byT = [[], [], []]; for (const t of P.trees) byT[t[3] || 0].push(t);

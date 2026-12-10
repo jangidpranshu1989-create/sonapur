@@ -75,7 +75,7 @@ export function updateWorld(dt, cam) {
   // hide small detail far away (every ~0.3 s)
   smallT -= dt; if (smallT <= 0) {
     smallT = 0.3; const lim = Math.min(450, G.q.fogFar * 0.8), lim2 = lim * lim;
-    for (const T of WORLD.tiles.values()) if (T.group) { const d = tileDist(T.i, T.j, x, z); T.group.visible = d < G.q.fogFar * 1.15; if (!T.group.visible) continue; for (const m of T.group.children) if (m.userData.small) m.visible = d < lim; }
+    for (const T of WORLD.tiles.values()) if (T.group) { const d = tileDist(T.i, T.j, x, z); T.group.visible = d < G.q.fogFar * 1.15; if (!T.group.visible) continue; for (const m of T.group.children) { const u = m.userData; if (u.small) m.visible = d < lim; else if (u.cull) m.visible = Math.hypot(u.cx - x, u.cz - z) - u.cr < u.cull; } }
   }
   setIndianNight(G.night || 0); setPropNight(G.night || 0);
 }

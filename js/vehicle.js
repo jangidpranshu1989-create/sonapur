@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { vmLodGroup } from './vehmodels.js';
 import { clamp, angDiff, rng, pick } from './toon.js';
 import { buildCar, CM, paintMat, addDent } from './carmodel.js';
 import { vmReady, vmMat, onVehModel } from './vehmodels.js';
@@ -19,7 +20,7 @@ export const SIREN = { red: new THREE.MeshBasicMaterial({ color: new THREE.Color
 const POOL = new Map();
 function recolor(m, color) {
   if (m.color === color) return;
-  if (m.vm) { for (const o of m.paints) o.material = vmMat(m.vm, color); for (const w of m.wheels) w.children[0].material = vmMat(m.vm, color); m.color = color; return; } const from = paintMat(m.color), to = paintMat(color);
+  if (m.vm) { for (const o of m.paints) o.material = vmMat(m.vm, color); if (m.lodGrp) for (const o of m.lodGrp.children) o.material = vmMat(m.vm, color); for (const w of m.wheels) w.children[0].material = vmMat(m.vm, color); m.color = color; return; } const from = paintMat(m.color), to = paintMat(color);
   m.grp.traverse(o => { if (!o.isMesh) return; if (o.material === from) o.material = to; else if (Array.isArray(o.material) && o.material.includes(from)) o.material = o.material.map(x => x === from ? to : x); });
   m.color = color;
 }
@@ -183,19 +184,22 @@ export class Vehicle {
       for (let i = 0; i < a.length; i += 3) { const ex = a[i] - lx, ez = a[i + 2] - lz; const d = Math.hypot(ex, ez); if (d > R) continue; const f = (Math.cos(Math.PI * d / R) + 1) * 0.5 * amt; a[i] -= Math.sign(a[i]) * f * 0.6 * Math.min(1, Math.abs(lx) / (this.spec.wid / 2)); a[i + 2] -= Math.sign(a[i + 2]) * f * Math.min(1, Math.abs(lz) / (this.spec.len / 2)); a[i + 1] -= f * 0.25; ch2 = true; }
       if (ch2) { P.needsUpdate = true; m.geometry.computeVertexNormals(); }
     }
-    if (this.model) { this.model.dented = true; addDent(this.model, lx0, 0.65, lz0, Math.min(1, force * 0.035)); }
+    if (this.model) { this.hiOnly(); this.model.dented = true; addDent(this.model, lx0, 0.65, lz0, Math.min(1, force * 0.035)); }
     // loose parts: knock a wheel's alignment / pop the siren off on big hits
     if (force > 22 && this.wheels.length) { const w = this.wheels[(Math.random() * this.wheels.length) | 0]; w.rotation.z = (Math.random() - 0.5) * 0.25; this.bent = (this.bent || 0) + 0.02; }
   }
   kill(silent = false) {
     if (this.dead) return; this.dead = true; this.hp = 0; this.speed *= 0.3;
     if (!silent) G.fx?.explode(this.pos.x, this.pos.y + 0.8, this.pos.z, this);
-    for (const m of this.paints || []) m.material = Array.isArray(m.material) ? m.material.map((_, i) => i === 1 ? CM.burntGlass : CM.burnt) : CM.burnt;
+    this.hiOnly(); for (const m of this.paints || []) m.material = Array.isArray(m.material) ? m.material.map((_, i) => i === 1 ? CM.burntGlass : CM.burnt) : CM.burnt;
     for (const m of this.glasses || []) if (!Array.isArray(m.material)) m.material = CM.burntGlass;
     if (this.siren) this.siren.visible = false;
   }
+  hiOnly() { const L = this.model?.lodGrp; if (!L || !L.visible) return; L.visible = false; for (const p of this.paints) p.visible = true; for (const w of this.wheels) w.children[0].visible = true; }
   setLod(on) {
     if (on === this.lod || !this.model?.detail) return; this.lod = on;
+    if (on && this.model.vm && !this.model.lodGrp && !this.model.dented) { const s0 = this.paints[0]?.scale; const g = s0 && vmLodGroup(this.model.vm, this.model.color || this.color, s0.x, s0.y, s0.z); if (g) { this.model.lodGrp = g; this.body.add(g); } }
+    const L = this.model.lodGrp; if (L && !this.model.dented && !this.dead) { L.visible = on; for (const p of this.paints) p.visible = !on; for (const w of this.wheels) w.children[0].visible = !on; }
     for (const d of this.model.detail) d.visible = !on;
     for (const w of this.wheels) w.children[0].castShadow = !on;
   }

@@ -62,6 +62,7 @@ function autoQuality() {
 }
 const savedQ = G.native ? Store.get('quality') : null;
 G.quality = qParam && QUALITY[qParam] ? qParam : (savedQ && QUALITY[savedQ] ? savedQ : autoQuality());
+if (G.quality === 'lite' && !savedQ) G.settings.fpsCap = 30; // entry-level phones: steady 30 like Free Fire 'Smooth'
 G.q = QUALITY[G.quality];
 function markQuality() { for (const b of document.querySelectorAll('[data-q]')) b.classList.toggle('on', b.dataset.q === G.quality); }
 markQuality();
@@ -404,12 +405,12 @@ function step(dt) {
     else if (a.kind === 'friend') updateFriend(a, dt);
     else if (a.kind === 'npc') updateStatic(a, dt);
     if (a.kind !== 'player' && a.distToCam < 160) { if (!a.vehicle) actorVsVehicles(a, dt); a.animate(dt); }
-    a.mesh.visible = a.kind === 'player' ? !P.vehicle : (!a.vehicle && a.distToCam < (a.kind === 'ped' ? (G.q.pedDist || 170) : 170));
+    a.mesh.visible = a.kind === 'player' ? (!P.vehicle || (PlayerCtl.canSeat(P.vehicle) && G.settings.cam !== 2)) : (!a.vehicle && a.distToCam < (a.kind === 'ped' ? (G.q.pedDist || 170) : 170));
     if (a.dead && a.kind === 'goon' && !a.mission) { a.deadT += dt; if (a.deadT > 20) a.remove(); }
   }
   if (PF.on) { const d = performance.now() - _ta; PF.t.actors = (PF.t.actors || 0) + d; PF.mx.actors = Math.max(PF.mx.actors || 0, d); }
   pf('vcoll', () => vehicleCollisions(dt));
-  for (const v of G.vehicles) { v.distToCam = Math.hypot(v.pos.x - cx, v.pos.z - cz); v.mesh.visible = v.distToCam < G.q.fogFar * 0.75; if (v.mesh.visible && v.setLod) v.setLod(v.distToCam > (G.q.lodDist || 120) && v !== P.vehicle); }
+  for (const v of G.vehicles) { v.distToCam = Math.hypot(v.pos.x - cx, v.pos.z - cz); v.mesh.visible = v.distToCam < G.q.fogFar * 0.75; if (v.mesh.visible && v.setLod) v.setLod(v.distToCam > (v.model?.lodGrp ? (G.q.vlod || 45) : (G.q.lodDist || 120)) && v !== P.vehicle); }
   pf('cull', () => cullTick());
   pf('world', () => updateWorld(dt, { position: P.vehicle ? P.vehicle.pos : P.pos })); pf('metro', () => updateMetro(dt, camera.position.x, camera.position.z));
   pf('fx', () => FX.update(dt)); pf('missions', () => Missions.update(dt)); pf('life', () => Life.update(dt)); pf('l5', () => { LifeSim.update(dt); Interiors.update(dt); Civic.update(dt); try { NpcAI.update(dt); Street.update(dt); Apps.update(dt); } catch (e) { if (!G._v6e) { G._v6e = 1; console.error('v6', e); } } }); pf('ui', () => UI.update(dt)); pf('audio', () => Audio.update(dt));
@@ -442,6 +443,7 @@ function cullTick() {
 G.dynScale = 1; let ftAvg = 16.7, ftT = 0, slowT = 0, sdt = 1 / 60, shF = 0;
 function perfGovernor(rawMs, dt) {
   if (rawMs > 250 || G.mode !== 'play' || document.hidden) return;
+  const cap = G.settings.fpsCap || 0; if (cap && cap < 60) rawMs *= cap / 60; // judge against the chosen budget
   ftAvg += (rawMs - ftAvg) * 0.06; ftT += dt;
   if (ftT < 1.2) return; ftT = 0;
   const auto = G.settings.autoRes !== false;
@@ -458,6 +460,8 @@ function perfGovernor(rawMs, dt) {
 }
 G.perf = () => ({ ftAvg: +ftAvg.toFixed(1), dynScale: G.dynScale, quality: G.quality, gpu: G.gpu, post: G.q.post, shadows: G.q.shadows, cull: cullList.filter(c => c.o.visible).length + '/' + cullList.length });
 function frame(now) {
+  // frame limiter (Free Fire "High FPS" toggle): 30 fps on weak phones halves GPU heat and keeps pacing even
+  const cap = G.settings.fpsCap || 0; if (cap && last && now - last < 1000 / cap - 2.5) { requestAnimationFrame(frame); return; }
   const raw = now - last; last = now;
   // smooth dt: a single hitch no longer makes the world jump forward
   const dt = Math.max(0, Math.min(0.05, raw / 1000)); sdt += (Math.min(dt, sdt * 2.2) - sdt) * 0.35; sdt = Math.max(0.004, Math.min(0.05, sdt || 1 / 60));

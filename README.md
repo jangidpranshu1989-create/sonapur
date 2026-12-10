@@ -8,6 +8,19 @@ Mobile-first, landscape, open-world action game built with Three.js (WebGL 2), s
 - **Web (browser):** [dilli-kingpin.pplx.app](https://dilli-kingpin.pplx.app). Use `?q=low|medium|high|ultra` to pick graphics.
 - **Android APK:** download the newest `Dilli-main-*.apk` from the [latest release](https://github.com/jangidpranshu1989-create/sonapur/releases/tag/latest).
 
+## v8: Free Fire / IBD3D techniques
+
+Free Fire, Indian Bike Driving 3D and Indian Vehicles Simulator 3D are Unity games. They stay smooth on 2 GB phones because they keep the triangle and draw-call budget small: LOD groups, GPU instancing with culling, baked lighting, graphics presets and frame-rate caps. This version uses the same ideas:
+
+- **Vehicle LOD.** Every real car model has a meshopt-simplified copy (about 25% of the triangles) in `assets/veh/lod/`. Cars beyond 28–80 m (depending on the quality tier) switch to that copy. Dented or burnt cars stay on the full model.
+- **Chunked instancing and draw distance.** Trees, lamps, poles, stalls, cows, tanks and dishes are now split into one InstancedMesh per 128 m cell, so frustum culling works. Each prop type also has its own draw distance. At the test spot on Medium, triangles dropped from about 1.37M to 670k per frame.
+- **FPS limit.** Settings now has a 30 (Smooth) / 60 / Max limit, like Free Fire's High-FPS toggle. Lite phones default to 30. Auto-resolution judges the frame time against the chosen budget.
+- **GTA/IBD-style car entry.**
+  - The driver door (right-hand drive) is cut out of each real car mesh at load time and swings on a hinge with a spring.
+  - Getting in: the player walks to the door, reaches for the handle, the door opens, the player ducks into the seat and the door shuts with a sound.
+  - Getting out plays the same steps in reverse.
+  - The player now stays visible in the driver's seat (Driving_Loop pose, slight recline) instead of disappearing. The cabin has a floor pan so the shoes don't show through the hollow model.
+
 ## v5: Realistic upgrade
 - Rocketbox realistic human avatars (MIT) with mocap walk/run/idle, tinted Indian clothing and props.
 - ambientCG CC0 PBR textures (2K on high/ultra) for roads, footpaths, ground and walls.

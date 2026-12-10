@@ -76,11 +76,20 @@ export function vmLoad(k, prio = false) {
   const job = () => {
     active++;
     const dir = LOWT() ? 'assets/veh/lo/' : 'assets/veh/';
-    loader.load(dir + k + '.glb', (gl) => { try { CACHE.set(k, prepare(k, gl.scene)); } catch (e) { console.warn('vehmodel', k, e); } done(); }, undefined, (e) => { console.warn('vehmodel load', k, e); done(); });
+    loader.load(dir + k + '.glb', (gl) => { try { CACHE.set(k, prepare(k, gl.scene)); } catch (e) { console.warn('vehmodel', k, e); } done(); loadLod(k); }, undefined, (e) => { console.warn('vehmodel load', k, e); done(); });
     function done() { active--; LOADING.delete(k); res(CACHE.get(k)); for (const cb of LISTEN) cb(k); next(); }
   };
   if (prio) QUEUE.unshift(job); else QUEUE.push(job); next();
   return p;
+}
+// distance LOD: ~25% triangle meshes (meshopt-simplified offline, assets/veh/lod) — the Unity LODGroup trick
+function loadLod(k) {
+  const M = CACHE.get(k); if (!M || M.lod || G.noVehLod) return;
+  loader.load('assets/veh/lod/' + k + '.glb', (gl) => {
+    gl.scene.updateMatrixWorld(true); const n = M.norm, parts = [];
+    gl.scene.traverse(o => { if (o.isMesh) { const g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld); g.translate(-n.cx, -n.cy, -n.cz); g.scale(1 / n.L, 1 / n.L, 1 / n.L); parts.push(g); } });
+    M.lod = parts.map((g, i) => ({ g, mat: (M.bodies[i] || M.bodies[0]).mat }));
+  }, undefined, () => {});
 }
 function next() { while (active < 3 && QUEUE.length) QUEUE.shift()(); }
 const LISTEN = []; export const onVehModel = (cb) => LISTEN.push(cb);
@@ -94,13 +103,16 @@ function prepare(key, scene) {
   const sz = box.getSize(new THREE.Vector3()); const L = sz.z; const c = box.getCenter(new THREE.Vector3());
   // normalise: length 1 along +Z, centred, tyres on y=0
   for (const p of parts) { p.g.translate(-c.x, -box.min.y, -c.z); p.g.scale(1 / L, 1 / L, 1 / L); }
+  const norm = { cx: c.x, cy: box.min.y, cz: c.z, L };
   const size = { w: sz.x / L, h: sz.y / L };
   const wheels = []; const bodies = [];
   for (const p of parts) { const r = splitWheels(p.g, size); bodies.push({ g: r.body, mat: p.mat }); for (const w of r.wheels) wheels.push({ ...w, mat: p.mat }); }
   for (const p of parts) p.g.dispose();
   for (const b of bodies) { b.g.computeBoundingSphere(); b.mat = fixMat(b.mat); }
   for (const w of wheels) w.mat = bodies[0].mat;
-  return { key, bodies, wheels, size, tint: TINT.has(key), mats: new Map() };
+  const M = { key, bodies, wheels, size, tint: TINT.has(key), mats: new Map(), norm, lod: null };
+  const doors = cutDoors(bodies, wheels, size); if (doors) M.doors = doors;
+  return M;
 }
 function fixMat(m) { if (m.map) { m.map.anisotropy = G.q?.aniso || 4; m.map.colorSpace = THREE.SRGBColorSpace; } m.envMapIntensity = 1; return m; }
 
@@ -117,6 +129,38 @@ function subset(geo, tris, idx, dx = 0, dy = 0, dz = 0) {
   for (const n of names) { const a = geo.attributes[n]; const arr = new Float32Array(attrs[n]); if (n === 'position') for (let i = 0; i < arr.length; i += 3) { arr[i] -= dx; arr[i + 1] -= dy; arr[i + 2] -= dz; } g.setAttribute(n, new THREE.BufferAttribute(arr, a.itemSize, false)); }
   g.setIndex(nv > 65535 ? new THREE.Uint32BufferAttribute(out, 1) : new THREE.Uint16BufferAttribute(out, 1));
   return g;
+}
+
+// driver door (India = right-hand drive, right side = -X when facing +Z): cut the outer skin + window between the
+// front wheel arch and the B-pillar into its own mesh so it can swing on a hinge (GTA / IBD3D style get-in)
+function cutDoors(bodies, wheels, size) {
+  const fr = wheels.filter(w => w.front), rr = wheels.filter(w => !w.front);
+  if (fr.length < 2 || rr.length < 2 || size.h > 0.55 || size.w < 0.3) return null; // cars / SUVs only
+  const zf = Math.min(...fr.map(w => w.z)), zr = Math.max(...rr.map(w => w.z)), r = Math.max(...fr.map(w => w.r));
+  const z1 = zf - r * 1.05, z0 = Math.max(zr + r * 1.15, z1 - 0.27); if (z1 - z0 < 0.14) return null;
+  const y0 = r * 0.55, y1 = size.h * 0.93, side = -1;
+  const out = []; let xmax = 0;
+  for (const b of bodies) { const P = b.g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i); if (z > z0 && z < z1) xmax = Math.max(xmax, x * side); } }
+  if (xmax < 0.08) return null;
+  const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _n = new THREE.Vector3();
+  for (const b of bodies) {
+    const geo = b.g, P = geo.attributes.position, idx = geo.index ? geo.index.array : null, nt = idx ? idx.length / 3 : P.count / 3;
+    const door = [], rest = [];
+    for (let t = 0; t < nt; t++) {
+      const i0 = idx ? idx[t * 3] : t * 3, i1 = idx ? idx[t * 3 + 1] : t * 3 + 1, i2 = idx ? idx[t * 3 + 2] : t * 3 + 2;
+      _a.fromBufferAttribute(P, i0); _b.fromBufferAttribute(P, i1); _c.fromBufferAttribute(P, i2);
+      const cx = (_a.x + _b.x + _c.x) / 3 * side, cy = (_a.y + _b.y + _c.y) / 3, cz = (_a.z + _b.z + _c.z) / 3;
+      let ok = cz > z0 && cz < z1 && cy > y0 && cy < y1 && cx > xmax * 0.62 && Math.max(_a.z, _b.z, _c.z) < z1 + 0.01 && Math.min(_a.z, _b.z, _c.z) > z0 - 0.01;
+      if (ok) { _n.subVectors(_c, _b).cross(_a.clone().sub(_b)); const l = _n.length(); ok = l > 0 && Math.abs(_n.x / l) > 0.45; }
+      (ok ? door : rest).push(t);
+    }
+    if (door.length < 20) continue;
+    const hz = z1, hx = side * xmax, hy = (y0 + y1) / 2;
+    out.push({ g: subset(geo, door, idx, hx, hy, hz), mat: b.mat });
+    b.g = subset(geo, rest, idx); // body keeps everything else (a dark door-shut gap shows when open)
+  }
+  if (!out.length) return null;
+  return { parts: out, hinge: { x: side * xmax, y: (y0 + y1) / 2, z: z1 }, side, len: z1 - z0, zc: (z0 + z1) / 2, y0, y1 };
 }
 
 // find tyres: cluster vertices touching the ground, then grow each contact patch into a tyre cylinder
@@ -196,6 +240,7 @@ function matFor(M, base, color) {
 }
 
 // build a vehicle from the cached model; returns the same shape buildCar() produces (minus blob/siren, added by caller)
+const FLOOR_MAT = new THREE.MeshBasicMaterial({ color: 0x151515, side: THREE.DoubleSide });
 export function buildFromModel(key, s, color, grp, body) {
   const M = CACHE.get(key); if (!M) return null;
   // fit the catalog footprint (physics uses it) without wrecking the model's proportions:
@@ -212,7 +257,23 @@ export function buildFromModel(key, s, color, grp, body) {
     const steer = new THREE.Group(); const wm = new THREE.Mesh(w.geo, matFor(M, w.mat, color)); wm.scale.set(kx, kw, kw); wm.castShadow = true;
     steer.add(wm, new THREE.Object3D()); steer.position.set(w.x * kx, w.y * kw, w.z * kz); steer.userData.front = w.front; steer.userData.r = w.y * kw; grp.add(steer); wheels.push(steer);
   }
+  let door = null;
+  if (M.doors) {
+    const D = M.doors; door = new THREE.Group(); door.position.set(D.hinge.x * kx, D.hinge.y * ky, D.hinge.z * kz);
+    for (const p of D.parts) { const dm = new THREE.Mesh(p.g, matFor(M, p.mat, color)); dm.scale.set(kx, ky, kz); dm.castShadow = true; door.add(dm); paints.push(dm); }
+    door.userData = { side: D.side, len: D.len * kz, zc: D.zc * kz, y0: D.y0 * ky, y1: D.y1 * ky, x: D.hinge.x * kx, open: 0 };
+    body.add(door);
+    // cabin floor pan: low-poly source models are hollow underneath, so a seated driver's shoes would show
+    const fl = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), FLOOR_MAT); fl.scale.set(M.size.w * kx * 0.84, 1, D.len * kz * 1.9); fl.position.set(0, D.y0 * ky * 0.85, (D.zc - D.len * 0.35) * kz); body.add(fl);
+  }
+  const lod = M.lod ? vmLodGroup(key, color, kx, ky, kz) : null; if (lod) body.add(lod);
   const k = ky;
-  return { paints, wheels, h: M.size.h * k, w: M.size.w * kx };
+  return { paints, wheels, h: M.size.h * k, w: M.size.w * kx, door, lod };
+}
+export function vmLodGroup(key, color, kx, ky, kz) {
+  const M = CACHE.get(key); if (!M?.lod) return null;
+  const lod = new THREE.Group(); lod.visible = false;
+  for (const p of M.lod) { const lm = new THREE.Mesh(p.g, matFor(M, p.mat, color)); lm.scale.set(kx, ky, kz); lm.castShadow = false; lod.add(lm); }
+  return lod;
 }
 export function vmMat(key, color) { const M = CACHE.get(key); return M ? matFor(M, M.bodies[0].mat, color) : null; }

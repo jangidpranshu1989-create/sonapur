@@ -130,6 +130,7 @@ export const UI = {
     } else if (T === 'settings') {
       const seg = (k, opts) => `<div class="seg">${opts.map(([v, l]) => `<button data-set="${k}" data-v="${v}" class="${String(G.settings[k] ?? G[k]) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
       h += `<div class="set-row"><span>Graphics</span>${seg('quality', [['lite', 'Lite'], ['low', 'Low'], ['medium', 'Med'], ['high', 'High'], ['ultra', 'Ultra']])}</div>`;
+      h += `<div class="set-row"><span>FPS limit</span>${seg('fpsCap', [[30, '30 (Smooth)'], [60, '60'], [0, 'Max']])}</div>`;
       h += `<div class="set-row"><span>Auto smooth (resolution)</span>${seg('autoRes', [[true, 'On'], [false, 'Off']])}</div>`;
       h += `<div class="set-row"><span>Steering</span>${seg('steer', [['buttons', 'Buttons'], ['tilt', 'Tilt phone']])}</div>`;
       h += `<div class="set-row"><span>Driving assist (ESC/TC)</span>${seg('assist', [[true, 'On'], [false, 'Off']])}</div>`;
