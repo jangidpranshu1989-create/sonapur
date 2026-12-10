@@ -34,7 +34,7 @@ const F_PEDS = ['Female_Adult_06', 'Female_Adult_03', 'Female_Adult_11', 'Medica
 const TOP_AV = { m: { tee: 'Male_Adult_17', shirt: 'Business_Male_05', jacket: 'Male_Adult_04', kurta: 'Male_Adult_15', police: 'Police_Male_01' }, f: { tee: 'Female_Adult_03', shirt: 'Business_Female_01', jacket: 'Female_Adult_11', kurta: 'Female_Adult_06', saree: 'Female_Adult_06', police: 'Female_Adult_03' } };
 
 export const LOOKS = {
-  arjun: { g: 'm', av: 'Male_Adult_17', top: 'jacket', tc: '#5a1a1a' },
+  arjun: { g: 'm', av: 'Male_Adult_17', top: 'jacket', tc: '#5a1a1a', specs: false },
   maa: { g: 'f', av: 'Female_Adult_06', top: 'saree', tc: '#7a1430' },
   riya: { g: 'f', av: 'Female_Adult_03', top: 'tee', tc: '#1f7a74' },
   kabir: { g: 'm', av: 'Male_Adult_04', top: 'jacket', tc: '#2c3e5a' },
@@ -75,7 +75,7 @@ function avatarFor(L) {
 const A = { ready: false, av: {}, clips: { m: {}, f: {} }, up: { m: {}, f: {} }, lo: { m: {}, f: {} } };
 const UPPER = /^Bip01_(Spine1|Spine2|Neck|Head|[LR]_(Clavicle|UpperArm|Forearm|Hand|Finger\d+))$/;
 // clips Rocketbox mocap doesn't have -> retargeted from the Quaternius set at load time
-const RETARGET = ['Death01', 'Swim_Fwd_Loop', 'Swim_Idle_Loop', 'Driving_Loop', 'Fixing_Kneeling', 'Jump_Loop', 'Pistol_Aim_Neutral', 'Pistol_Idle_Loop', 'Punch_Cross', 'Punch_Jab', 'Hit_Chest', 'Sitting_Idle_Loop'];
+const RETARGET = ['Death01', 'Swim_Fwd_Loop', 'Swim_Idle_Loop', 'Driving_Loop', 'Fixing_Kneeling', 'Jump_Loop', 'Pistol_Aim_Neutral', 'Pistol_Idle_Loop', 'Punch_Cross', 'Punch_Jab', 'Hit_Chest', 'Sitting_Idle_Loop', 'Sitting_Talking_Loop', 'Jump_Start', 'Jump_Land', 'Roll', 'Interact'];
 // Quaternius (UE mannequin names) -> Rocketbox (3ds Max Biped), with the child used to measure bone direction
 const BMAP = [
   ['pelvis', 'Pelvis', 'spine_01', 'Spine'], ['spine_01', 'Spine', 'spine_02', 'Spine1'], ['spine_02', 'Spine1', 'spine_03', 'Spine2'], ['spine_03', 'Spine2', 'neck_01', 'Neck'],
@@ -208,13 +208,70 @@ const TINT_GLSL = `#include <map_fragment>
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); float lt = max(0.03, dot(uTint, vec3(0.2126, 0.7152, 0.0722)));
   vec3 t = uTint * clamp(pow(l / 0.16, 0.6), 0.2, 1.8); lt = lt;
   diffuseColor.rgb = mix(c, t, uTintAmt * (1.0 - skin)); }`;
-function tintMaterial(src, col, amt) {
+// rest-pose position in character space (metres, y up, +z forward) for bind-pose masks
+function restAttr(mesh, model) {
+  const g = mesh.geometry; if (g.attributes.aRest) return;
+  model.updateMatrixWorld(true);
+  const M = new THREE.Matrix4().copy(model.matrixWorld).invert().multiply(mesh.matrixWorld);
+  const P = g.attributes.position, out = new Float32Array(P.count * 3), v = new THREE.Vector3();
+  if (mesh.isSkinnedMesh) mesh.skeleton.update();
+  for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); if (mesh.isSkinnedMesh) mesh.applyBoneTransform(i, v); v.applyMatrix4(M); out[i * 3] = v.x; out[i * 3 + 1] = v.y; out[i * 3 + 2] = v.z; }
+  g.setAttribute('aRest', new THREE.BufferAttribute(out, 3));
+  // metres per mesh unit, measured (robust to quantization / nested Bip01 scale)
+  const pb = new THREE.Box3().setFromBufferAttribute(P), rb = new THREE.Box3().setFromBufferAttribute(g.attributes.aRest);
+  const ps = pb.getSize(new THREE.Vector3()), rs = rb.getSize(new THREE.Vector3());
+  g.userData.ms = Math.max(rs.x, rs.y, rs.z) / Math.max(1e-6, ps.x, ps.y, ps.z);
+}
+const MORPH_GLSL = `
+{ vec3 q = aRest; float ax = abs(q.x), y = q.y;
+  float armM = smoothstep(0.17, 0.24, ax) * smoothstep(1.18, 1.3, y);
+  float torsoM = (1.0 - armM) * smoothstep(0.86, 0.98, y) * (1.0 - smoothstep(1.42, 1.52, y));
+  float belly = torsoM * (1.0 - smoothstep(1.12, 1.28, y)) * smoothstep(-0.03, 0.07, q.z);
+  float chest = torsoM * smoothstep(1.2, 1.3, y) * smoothstep(-0.02, 0.06, q.z);
+  float thigh = (1.0 - armM) * smoothstep(0.42, 0.58, y) * (1.0 - smoothstep(0.9, 0.98, y));
+  float shoulder = armM * (1.0 - smoothstep(0.28, 0.42, ax));
+  float jaw = smoothstep(1.48, 1.53, y) * (1.0 - smoothstep(1.6, 1.65, y)) * (1.0 - armM);
+  float inf = uFat * (torsoM * 0.03 + belly * 0.07 + armM * 0.013 + thigh * 0.02 + jaw * 0.008) + uMus * (chest * 0.028 + armM * 0.018 + shoulder * 0.022 + torsoM * 0.008);
+  transformed += normalize(objectNormal) * inf / uMS; }`;
+function bodyMaterial(src, col, amt, u, ms, head) {
   const m = src.clone();
-  const u = { uTint: { value: new THREE.Color(col) }, uTintAmt: { value: amt } };
+  Object.assign(u, { uTint: u.uTint || { value: new THREE.Color(col || '#808080') }, uTintAmt: u.uTintAmt || { value: col ? amt : 0 } });
+  const uu = { ...u, uMS: { value: ms } };
   m.userData.u = u;
-  m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, u); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uTint; uniform float uTintAmt;').replace('#include <map_fragment>', TINT_GLSL); };
-  m.customProgramCacheKey = () => 'sonapur-tint';
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, uu);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aRest; varying vec3 vRest; uniform float uFat, uMus, uMS;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = aRest;' + MORPH_GLSL);
+    let f = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uTint; uniform float uTintAmt, uStub; varying vec3 vRest;\nfloat hh3(vec3 p){ p=fract(p*0.3183099+.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }');
+    if (!head) f = f.replace('#include <map_fragment>', TINT_GLSL);
+    else f = f.replace('#include <map_fragment>', `#include <map_fragment>
+{ vec3 q = vRest; float st = uStub * smoothstep(1.49, 1.52, q.y) * (1.0 - smoothstep(1.58, 1.61, q.y)) * smoothstep(0.03, 0.07, q.z) * (1.0 - smoothstep(0.06, 0.08, abs(q.x)));
+  st *= 0.55 + 0.45 * hh3(q * 900.0); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.06, 0.045, 0.035), clamp(st, 0.0, 0.7)); }`);
+    sh.fragmentShader = f;
+  };
+  m.customProgramCacheKey = () => 'sonapur-body' + (head ? 'h' : 'b');
   return m;
+}
+// hair growth: inflate the avatar's hair shell a little along its normal
+function growMat(src, ms) {
+  const m = src.clone(); const u = { uGrow: { value: 0.5 } }; m.userData.u = u;
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => { prev?.(sh, r); sh.uniforms.uGrow = u.uGrow; sh.uniforms.uMS2 = { value: ms };
+    sh.vertexShader = 'uniform float uGrow, uMS2;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normalize(objectNormal) * (uGrow - 0.45) * 0.02 / uMS2;'); };
+  m.customProgramCacheKey = () => 'sonapur-grow';
+  return m;
+}
+export function growHairMat(col) { return new THREE.MeshStandardMaterial({ color: col }); }
+// Rocketbox avatars have baked hair: keep the style, drive growth on the hair shell; beard via stubble shader
+export function setHairStyle(h, hairKey, beardOn) {
+  if (!h.hairMesh) {
+    const hm = h.meshes.find(o => /hair/i.test(o.material?.name || '') || /hair/i.test(o.name));
+    if (hm) { hm.material = growMat(hm.material, hm.geometry.userData.ms || 1); h.hairMesh = hm; }
+  }
+  // beard proxy: lifesim toggles .visible / uGrow, the head shader draws it as dense stubble
+  if (!h.beardMesh) { h.beardMesh = new THREE.Object3D(); h.beardMesh.material = { userData: { u: { uGrow: { value: 0.5 } } } }; }
+  h.beardMesh.visible = !!beardOn;
+  h.look.hair = hairKey; h.look.beard = !!beardOn;
 }
 
 // ------------------------------------------------------------------ props
@@ -266,7 +323,7 @@ function mergeG(list) { // tiny merge without BufferGeometryUtils (non-indexed)
 
 
 // ------------------------------------------------------------------ build
-const BONE_ALIAS = { pelvis: 'Bip01_Pelvis', spine_02: 'Bip01_Spine1', spine_03: 'Bip01_Spine2', Head: 'Bip01_Head', hand_r: 'Bip01_R_Hand', hand_l: 'Bip01_L_Hand', upperarm_l: 'Bip01_L_UpperArm', upperarm_r: 'Bip01_R_UpperArm', lowerarm_l: 'Bip01_L_Forearm', lowerarm_r: 'Bip01_R_Forearm' };
+const BONE_ALIAS = { pelvis: 'Bip01_Pelvis', spine_01: 'Bip01_Spine', head: 'Bip01_Head', spine_02: 'Bip01_Spine1', spine_03: 'Bip01_Spine2', Head: 'Bip01_Head', hand_r: 'Bip01_R_Hand', hand_l: 'Bip01_L_Hand', upperarm_l: 'Bip01_L_UpperArm', upperarm_r: 'Bip01_R_UpperArm', lowerarm_l: 'Bip01_L_Forearm', lowerarm_r: 'Bip01_R_Forearm' };
 export function makeHuman(look, lite = false) {
   const root = new THREE.Group();
   const h = { root, outlines: [], lite, gun: null, w: {}, oneShot: null, oneT: 0, acc: 0, frame: (Math.random() * 3) | 0, deadT: 0, prevDead: false };
@@ -289,10 +346,17 @@ function buildBody(h, look) {
     if (o.isBone || /^Bip01/.test(o.name)) bones[o.name] = o;
     if (o.isSkinnedMesh || o.isMesh) {
       meshes.push(o); o.castShadow = !lite; o.receiveShadow = !lite; o.frustumCulled = false;
-      const mn = o.material.name || '';
-      if (/_body$/.test(mn)) { if (L.tint) o.material = tintMaterial(o.material, L.tint, L.tintAmt ?? 0.6); body = o; }
     }
   });
+  const u = { uFat: { value: 0 }, uMus: { value: 0 }, uStub: { value: 0 } };
+  for (const o of meshes) {
+    const mn = o.material.name || '';
+    const isBody = /_body$/.test(mn), isHead = /_head$/.test(mn);
+    if (!isBody && !isHead && !/hair/i.test(mn)) continue;
+    restAttr(o, model);
+    if (isBody) { o.material = bodyMaterial(o.material, L.tint, L.tintAmt ?? 0.6, u, o.geometry.userData.ms, false); body = o; }
+    else if (isHead) o.material = bodyMaterial(o.material, null, 0, u, o.geometry.userData.ms, true);
+  }
   for (const k in BONE_ALIAS) if (bones[BONE_ALIAS[k]]) bones[k] = bones[BONE_ALIAS[k]];
   // props (rigid, follow head / chest / pelvis)
   model.updateMatrixWorld(true);
@@ -324,6 +388,18 @@ function buildBody(h, look) {
     const ch = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.006, 5, 20), goldMat);
     ch.rotation.x = 1.25; attachRigid(model, bones.spine_03, ch, new THREE.Vector3(0, hp.y - 0.17, 0.08), true);
   }
+  let shades = null;
+  if (L.specs !== undefined && bones.Head) {
+    const g = new THREE.Group(); const lm = new THREE.MeshStandardMaterial({ color: '#0d0f14', roughness: 0.08, metalness: 0.6, transparent: true, opacity: 0.92 });
+    const fm = new THREE.MeshStandardMaterial({ color: '#c9a64a', roughness: 0.3, metalness: 0.9 }); const r = 0.022;
+    for (const sx of [-1, 1]) {
+      const l = new THREE.Mesh(new THREE.CircleGeometry(r, 16), lm); l.scale.set(1.1, 0.9, 1); l.position.set(sx * r * 1.25, 0, 0); l.rotation.y = sx * 0.12; g.add(l);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0018, 4, 18), fm); rim.scale.set(1.1, 0.9, 1); rim.position.copy(l.position); rim.rotation.y = l.rotation.y; g.add(rim);
+      const t = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.003, 0.11), fm); t.position.set(sx * r * 2.5, 0.004, -0.055); g.add(t);
+    }
+    const br = new THREE.Mesh(new THREE.BoxGeometry(r * 0.6, 0.003, 0.003), fm); br.position.y = r * 0.45; g.add(br);
+    g.visible = !!L.specs; attachRigid(model, bones.Head, g, new THREE.Vector3(hp.x, hp.y + 0.075, hp.z + 0.105)); shades = g;
+  }
   const g = L.g === 'f' ? 'f' : 'm';
   const mixer = new THREE.AnimationMixer(model);
   const acts = {};
@@ -334,7 +410,7 @@ function buildBody(h, look) {
     if (part !== 'U' || !/Punch|Death/.test(name)) a.time = Math.random() * clip.duration;
     acts[k] = a; return a;
   };
-  Object.assign(h, { model, bones, mixer, act, look: L, meshes, body, w: {}, prevDead: false, punching: false });
+  Object.assign(h, { model, bones, mixer, act, look: L, meshes, body, u, shades, hairMesh: null, beardMesh: null, addSkinned: () => null, w: {}, prevDead: false, punching: false });
 }
 function attachRigid(model, bone, obj, worldPos, keepRot) {
   model.updateMatrixWorld(true);
@@ -379,19 +455,25 @@ export function animHuman(h, dt, s) {
     if (!h.prevDead) { const d = h.act('Death01'); d.reset(); d.setLoop(THREE.LoopOnce, 1); d.clampWhenFinished = true; d.play(); h.prevDead = true; }
     target.Death01F = 1;
   } else {
-    h.prevDead = false;
+    h.prevDead = false; if (!(s.air || s.jumpPrep || s.land)) h.jph = null;
     if (s.swim) target[sp > 0.5 ? 'Swim_Fwd_LoopF' : 'Swim_Idle_LoopF'] = 1;
-    else if (s.sit || s.drive) target[s.drive ? 'Driving_LoopF' : 'Sitting_Idle_LoopF'] = 1;
+    else if (s.sit || s.drive) target[s.drive ? 'Driving_LoopF' : s.sitTalk ? 'Sitting_Talking_LoopF' : 'Sitting_Idle_LoopF'] = 1;
     else if (s.kneel) target.Fixing_KneelingF = 1;
     else if (s.dance) target.Dance_LoopF = 1;
     else if (s.cower) target.Crouch_Idle_LoopF = 1;
-    else if (s.air) target.Jump_LoopF = 1;
+    else if (s.air || s.jumpPrep || s.land) {
+      const ph = s.jumpPrep ? 'Jump_Start' : s.air ? 'Jump_Loop' : s.land >= 2 ? 'Roll' : 'Jump_Land';
+      if (h.jph !== ph) { h.jph = ph; if (ph !== 'Jump_Loop') { const a = h.act(ph, 'F'); a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.timeScale = ph === 'Jump_Start' ? 2.2 : ph === 'Roll' ? 1.25 : s.land >= 1.5 ? 1 : 1.8; a.play(); } }
+      target[ph + 'F'] = 1;
+      if (ph === 'Jump_Land' && s.land < 1.5 && sp > 1) { const lw = locoWeights(sp); for (let i = 0; i < 4; i++) if (lw[i]) target[LOCO[i][0] + 'F'] = lw[i] * 0.6; target.Jump_LandF = 0.4; }
+    }
     else {
       const lw = locoWeights(sp);
       if (s.handsUp) { upperName = 'Hands_Up'; upperW = 1; }
       else if (s.aim) { upperName = 'Pistol_Aim_Neutral'; upperW = 1; }
       else if (s.punch > 0) { upperName = h.punchClip || 'Punch_Cross'; upperW = 1; }
-      else if (s.wave) { upperName = 'Idle_Talking_Loop'; upperW = 1; }
+      else if (s.wave || s.talk) { upperName = 'Idle_Talking_Loop'; upperW = 1; }
+      else if (s.interact) { upperName = 'Interact'; upperW = 1; }
       else if (h.gun.visible && sp < 3) { upperName = 'Pistol_Idle_Loop'; upperW = 0.8; }
       for (let i = 0; i < 4; i++) {
         if (!lw[i]) continue;
@@ -414,7 +496,7 @@ export function animHuman(h, dt, s) {
   for (const key in target) if (!(key in W)) W[key] = 0;
   for (const key in W) {
     const tw = target[key] || 0;
-    W[key] += (tw - W[key]) * (key.startsWith('Death') || key.startsWith('Punch') ? Math.min(1, k * 2.5) : k);
+    W[key] += (tw - W[key]) * (key.startsWith('Death') || key.startsWith('Punch') || key.startsWith('Jump') || key.startsWith('Roll') ? Math.min(1, k * 2.5) : k);
     if (W[key] < 0.002 && !tw) W[key] = 0;
     const part = key.slice(-1), name = key.slice(0, -1);
     h.act(name, part).setEffectiveWeight(W[key]);
@@ -427,7 +509,50 @@ export function animHuman(h, dt, s) {
     _ax2.set(1, 0, 0).applyQuaternion(h.root.getWorldQuaternion(_wq)); const ax = _ax2.clone();
     rotWorld(h.bones.spine_03, ax, p * 0.6); rotWorld(h.bones.spine_02, ax, p * 0.4);
   }
+  // run lean + turn roll
+  if (!s.dead && !s.handsUp && h.bones.spine_01 && !s.drive && !s.sit) {
+    const yaw = h.root.rotation.y; const dy = Math.atan2(Math.sin(yaw - (h._py ?? yaw)), Math.cos(yaw - (h._py ?? yaw))); h._py = yaw;
+    const yr = step > 0 ? dy / step : 0; h._yr = (h._yr || 0) + (yr - (h._yr || 0)) * Math.min(1, step * 6);
+    const lean = THREE.MathUtils.clamp((sp - 3.2) / 3.4, 0, 1) * (s.aim ? 0.08 : 0.2);
+    h._lean = (h._lean || 0) + (lean - (h._lean || 0)) * Math.min(1, step * 5);
+    const roll = THREE.MathUtils.clamp(-h._yr * 0.035 * Math.min(1, sp / 4), -0.16, 0.16);
+    h.root.updateMatrixWorld(true);
+    const q = h.root.getWorldQuaternion(_wq).clone();
+    const rx = new THREE.Vector3(1, 0, 0).applyQuaternion(q), fz = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
+    rotWorld(h.bones.spine_01, rx, h._lean * 0.6); if (h.bones.spine_02) rotWorld(h.bones.spine_02, rx, h._lean * 0.4); rotWorld(h.bones.spine_01, fz, roll);
+  }
+  if (h.beardMesh?.visible && h.u) h.u.uStub.value = Math.min(1, 0.55 + h.beardMesh.material.userData.u.uGrow.value * 0.5);
+  if (s.aim && s.twoHand && !s.dead && h.gun.visible && h.bones.hand_l) twoHandIK(h);
+  if (s.ik && !s.dead) for (const k of s.ik) armIK(h, k.side, k.p, k.rel);
+  if (s.headDown && h.bones.Head) { h.root.updateMatrixWorld(true); rotWorld(h.bones.Head, new THREE.Vector3(1, 0, 0).applyQuaternion(h.root.getWorldQuaternion(_wq).clone()), s.headDown); }
   syncGun(h, s);
+}
+// two-bone arm IK (targets in character-root space, or chest-relative)
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _t = new THREE.Vector3(), _n = new THREE.Vector3(), _u = new THREE.Vector3(), _w2 = new THREE.Vector3();
+const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion();
+function rotWorldQ(bone, q) { bone.getWorldQuaternion(_q2); bone.parent.getWorldQuaternion(_q3); _q2.premultiply(q); bone.quaternion.copy(_q3.invert().multiply(_q2)); bone.updateMatrixWorld(true); }
+function solve2(A, B, C) {
+  A.getWorldPosition(_a); B.getWorldPosition(_b); C.getWorldPosition(_c);
+  const l1 = _a.distanceTo(_b), l2 = _b.distanceTo(_c); const d = THREE.MathUtils.clamp(_a.distanceTo(_t), Math.abs(l1 - l2) + 1e-3, l1 + l2 - 1e-3);
+  const cur = _u.subVectors(_a, _b).angleTo(_w2.subVectors(_c, _b));
+  const want = Math.acos(THREE.MathUtils.clamp((l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2), -1, 1));
+  _n.crossVectors(_u.subVectors(_c, _b), _w2.subVectors(_a, _b)); if (_n.lengthSq() < 1e-8) _n.set(1, 0, 0); _n.normalize();
+  _q1.setFromAxisAngle(_n, cur - want); rotWorldQ(B, _q1);
+  C.getWorldPosition(_c); _q1.setFromUnitVectors(_u.subVectors(_c, _a).normalize(), _w2.subVectors(_t, _a).normalize()); rotWorldQ(A, _q1);
+}
+export function armIK(h, side, p, rel = 'root') {
+  const A = h.bones['upperarm_' + side], B = h.bones['lowerarm_' + side], C = h.bones['hand_' + side]; if (!A || !B || !C) return;
+  h.root.updateMatrixWorld(true);
+  if (rel === 'chest' && h.bones.spine_03) { h.bones.spine_03.getWorldPosition(_t); _a.set(p[0], p[1], p[2]).applyQuaternion(h.root.quaternion).multiplyScalar(h.root.scale.x); _t.add(_a); }
+  else h.root.localToWorld(_t.set(p[0], p[1], p[2]));
+  solve2(A, B, C);
+}
+function twoHandIK(h) {
+  const A = h.bones.upperarm_l, B = h.bones.lowerarm_l, C = h.bones.hand_l; if (!A || !B || !C) return;
+  const gunM = [h.gunSmg, h.gunShot, h.gunRifle].find(g => g.visible); if (!gunM) return;
+  h.root.updateMatrixWorld(true); h.gun.updateMatrixWorld(true);
+  gunM.localToWorld(_t.set(0, -0.03, gunM === h.gunSmg ? 0.2 : 0.34));
+  solve2(A, B, C);
 }
 const _hp = new THREE.Vector3(), _ax = new THREE.Vector3(1, 0, 0);
 function syncGun(h, s) {

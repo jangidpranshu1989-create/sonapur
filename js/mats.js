@@ -4,7 +4,7 @@ import * as THREE from 'three';
 const TL = new THREE.TextureLoader();
 const cache = {};
 // 2K CC0 ground/wall sets (ambientCG) live in assets/tex/hd; used on high/ultra
-const HDSET = new Set(['road_c', 'road_n', 'road_r', 'side_c', 'side_n', 'side_r', 'grass_c', 'grass_n', 'dirt_c', 'dirt_n', 'conc_c', 'conc_n', 'conc_r', 'brick_c', 'brick_n', 'plast_c', 'plast_n']);
+const HDSET = new Set(['side_c', 'side_n', 'side_r', 'grass_c', 'grass_n', 'dirt_c', 'dirt_n', 'conc_c', 'conc_n', 'conc_r', 'brick_c', 'brick_n', 'plast_c', 'plast_n']);
 let HD = false;
 export function tex(name, srgb = true, rep = true) {
   const k = name + srgb; if (cache[k]) return cache[k];
@@ -38,7 +38,8 @@ function antiTile(m, scale = 0.043, amt = 0.35) {
 export function buildMaterials(maxAniso = 8, hd = false) {
   HD = hd;
   const std = (o) => new THREE.MeshStandardMaterial(o);
-  M.road = std({ map: tex('road_c'), normalMap: tex('road_n', false), roughnessMap: tex('road_r', false), normalScale: new THREE.Vector2(0.8, 0.8), roughness: 1, color: '#8a8884' });
+  // v7: 2K CC0 asphalt (ambientCG Asphalt031) with real roughness map -> polished tyre tracks catch the sun
+  M.road = std({ map: tex('road2_c'), normalMap: tex('road2_n', false), normalScale: new THREE.Vector2(0.8, 0.8), roughnessMap: tex('road2_r', false), roughness: 1.0, color: '#b0aea8' });
   antiTile(M.road, 0.031, 0.5);
   M.pave = std({ map: tex('side_c'), normalMap: tex('side_n', false), roughnessMap: tex('side_r', false), roughness: 1, vertexColors: true, envMapIntensity: 0.5 });
   // grid tiles: no anti-tiling

@@ -1,5 +1,6 @@
 // Photoreal rendering: physical sky, IBL, soft shadows, fog, water, clouds, post-processing
 import * as THREE from 'three';
+import { VM_NIGHT } from './vehmodels.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -141,16 +142,16 @@ export function resizeRender(w, h, pr) {
 // ---------------------------------------------------------------- time of day
 // [hour, sunColor, sunInt, exposure, fog colour, fog density, hemi int, turbidity, cloud lit, cloud shade, tint]
 const KEYS = [
-  [0, '#8aa0ff', 0.35, 0.95, '#0c1220', 0.0016, 0.42, 2, '#2a3044', '#10141e', [0.85, 0.92, 1.12]],
-  [5, '#ffb08a', 0.45, 0.8, '#3a3a50', 0.0017, 0.36, 6, '#c08a8a', '#4a4058', [1.0, 0.95, 1.0]],
+  [0, '#9aaeff', 0.85, 1.4, '#1c2640', 0.0016, 0.95, 2, '#2a3044', '#10141e', [0.85, 0.92, 1.12]],
+  [5, '#ffb08a', 0.6, 1.0, '#3a3a50', 0.0017, 0.5, 6, '#c08a8a', '#4a4058', [1.0, 0.95, 1.0]],
   [6.5, '#ffb070', 2.4, 0.66, '#d8b8a0', 0.0017, 0.22, 8, '#ffd8b0', '#9a8a98', [1.06, 1.0, 0.94]],
   [9, '#fff0dc', 3.8, 0.7, '#b4c8dc', 0.0011, 0.25, 5, '#ffffff', '#a0a8b8', [1.0, 1.0, 1.0]],
   [13, '#fff6ea', 4.2, 0.68, '#b8cade', 0.001, 0.25, 4.5, '#ffffff', '#a8b0bc', [1.0, 1.0, 1.0]],
   [16.5, '#ffe2b8', 3.6, 0.68, '#d0c4b4', 0.0012, 0.24, 6, '#fff0dc', '#a09aa0', [1.04, 1.0, 0.95]],
   [18.2, '#ff8a4a', 1.8, 0.62, '#d89a78', 0.0016, 0.2, 10, '#ffb080', '#7a6070', [1.1, 0.98, 0.88]],
-  [19.3, '#c06a6a', 0.45, 0.82, '#4a3a4a', 0.0017, 0.34, 8, '#80606a', '#302838', [1.0, 0.94, 1.02]],
-  [21, '#8aa0ff', 0.35, 0.95, '#101828', 0.0016, 0.42, 2, '#2a3044', '#10141e', [0.85, 0.92, 1.12]],
-  [24, '#8aa0ff', 0.35, 0.95, '#0c1220', 0.0016, 0.42, 2, '#2a3044', '#10141e', [0.85, 0.92, 1.12]],
+  [19.3, '#c06a6a', 0.6, 1.05, '#4a3a4a', 0.0017, 0.5, 8, '#80606a', '#302838', [1.0, 0.94, 1.02]],
+  [21, '#9aaeff', 0.85, 1.4, '#1e2840', 0.0016, 0.95, 2, '#2a3044', '#10141e', [0.85, 0.92, 1.12]],
+  [24, '#9aaeff', 0.85, 1.4, '#1c2640', 0.0016, 0.95, 2, '#2a3044', '#10141e', [0.85, 0.92, 1.12]],
 ];
 const sunDir = new THREE.Vector3();
 export function dayNight(center) {
@@ -163,7 +164,7 @@ export function dayNight(center) {
   const su = R.sky.material.uniforms;
   su.sunPosition.value.copy(sunDir);
   su.turbidity.value = lerp(A[7], B[7], t);
-  const night = clamp(1 - (el + 0.06) / 0.2, 0, 1); G.night = night;
+  const night = clamp(1 - (el + 0.06) / 0.2, 0, 1); G.night = night; VM_NIGHT.value = night;
   // sun or moon as key light
   const day = el > -0.05;
   const kd = day ? sunDir : R.moonDir;
@@ -174,7 +175,7 @@ export function dayNight(center) {
   // never thinner than what hides the distance-cull edge (city chunks beyond ~1.15x fogFar are not drawn)
   R.scene.fog.density = Math.max(lerp(A[5], B[5], t) * (G.fogMul || 1), 1.8 / (G.q.fogFar * 1.15));
   R.hemi.intensity = lerp(A[6], B[6], t);
-  R.hemi.color.set(night > 0.5 ? '#5a6aa0' : '#bcd4ff');
+  R.hemi.color.set(night > 0.5 ? '#7a88b8' : '#bcd4ff');
   R.scene.environmentIntensity = lerp(1.0, 0.32, night);
   const tn = A[10], tb = B[10]; R.grade.uniforms.tint.value.set(lerp(tn[0], tb[0], t), lerp(tn[1], tb[1], t), lerp(tn[2], tb[2], t));
   R.cloudMat.uniforms.lit.value.set(A[8]).lerp(tmpC2.set(B[8]), t);

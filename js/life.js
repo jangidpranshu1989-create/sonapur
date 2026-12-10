@@ -95,6 +95,7 @@ export const Life = {
         if (near(POI.gunshop.x, POI.gunshop.z, 7)) opts.push(['Shastra Bhandar kholo', () => this.gunshop()]);
         if (near(POI.home.x, POI.home.z, 3.2) && !G.missions.active) opts.push(['Ghar mein aaram karo (sona)', () => this.sleep()]);
       }
+      if (G.extraOpts) for (const fn of G.extraOpts) { try { for (const op of fn(pp, near, onFoot)) opts.push(op); } catch (e) { console.warn(e); } }
       if (G.venues) for (const op of G.venues.options(pp, near)) opts.push(op);
       if (opts.length) best = opts[0];
     }

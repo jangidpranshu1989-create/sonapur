@@ -162,6 +162,7 @@ export function* buildTile(T) {
     if (++n0 % 600 === 0) yield;
   }
   for (const n of tileNodes.get(tkey(T.i, T.j)) || []) junction(n, gb);
+  for (const rb of roundabouts()) if (rb.x >= X0 && rb.x < X0 + ts && rb.z >= Z0 && rb.z < Z0 + ts) island(rb, gb, P);
   yield;
   // ---- rails / metro
   const rl = tileRails.get(tkey(T.i, T.j)) || [];
@@ -276,6 +277,33 @@ function vStrip(g, ax, az, ya, bx, bz, yb, lx, lz, o, h0, h1, sgn, uT = 0, L = 1
   const dx = x1 - x0, dz = z1 - z0; const front = (-dz * nx + dx * nz) > 0; // wall() convention: a,b,c faces (-dz,dx)
   if (front) g.I.push(a, b, c, a, c, d); else g.I.push(a, c, b, a, d, c);
 }
+// raised divider between lateral offsets o0..o1 along [t0,t1]: striped kerb faces, grass/conc top
+function divider(gb, ax, az, ya, bx, bz, yb, dx, dz, lx, lz, t0, t1, o0, o1, L) {
+  if (t1 - t0 < 3) return; const H = 0.24;
+  const p0x = ax + dx * t0, p0z = az + dz * t0, p1x = ax + dx * t1, p1z = az + dz * t1, y0 = ya + (yb - ya) * t0 / L, y1 = ya + (yb - ya) * t1 / L;
+  const kb = gb('kerb');
+  vStrip(kb, p0x, p0z, y0, p1x, p1z, y1, lx, lz, o1, 0, H, 1, 2, t1 - t0); vStrip(kb, p0x, p0z, y0, p1x, p1z, y1, lx, lz, o0, 0, H, -1, 2, t1 - t0);
+  const top = gb('conc').col(o1 - o0 > 1.6 ? '#5f8f3e' : '#bdb6a8');
+  sideStrip(top, p0x, p0z, y0 + H, p1x, p1z, y1 + H, lx, lz, o0, o1, 0, 0, 3);
+  for (const [tt, sg] of [[t0, -1], [t1, 1]]) { const px = ax + dx * tt, pz = az + dz * tt, y = ya + (yb - ya) * tt / L; const g2 = gb('kerb'); const a = g2.v(px + lx * o0, y, pz + lz * o0, dx * sg, 0, dz * sg, 0, 0), b = g2.v(px + lx * o1, y, pz + lz * o1, dx * sg, 0, dz * sg, 1, 0), c = g2.v(px + lx * o1, y + H, pz + lz * o1, dx * sg, 0, dz * sg, 1, 1), d = g2.v(px + lx * o0, y + H, pz + lz * o0, dx * sg, 0, dz * sg, 0, 1); if (sg > 0) g2.I.push(a, c, b, a, d, c); else g2.I.push(a, b, c, a, c, d); }
+}
+// opposite carriageway of a dual road: returns [o0,o1] lateral span (my half of the gap) or null
+const _tq = { t: 0, d: 0, px: 0, pz: 0, y: 0, s: -1, dist: 0 };
+function twinGap(s, ax, az, bx, bz, dx, dz, lx, lz, hw) {
+  const mx = (ax + bx) / 2, mz = (az + bz) / 2; let best = null, twinHW = 0;
+  forSegsNear(mx, mz, hw + 16, (q) => {
+    if (q === s || !(NET.WF[NET.SW[q]] & 1) || NET.WC[NET.SW[q]] > 3) return;
+    const qa = NET.SA[q], qb = NET.SB[q], qL = NET.SL[q]; const qx = (NET.NX[qb] - NET.NX[qa]) / qL, qz = (NET.NZ[qb] - NET.NZ[qa]) / qL;
+    if (qx * dx + qz * dz > -0.94) return;
+    projSeg(q, mx, mz, _tq); if (_tq.t <= 0.02 || _tq.t >= 0.98) return;
+    const lat = (_tq.px - mx) * lx + (_tq.pz - mz) * lz; const hq = NET.WHW[NET.SW[q]];
+    const gap = Math.abs(lat) - hw - hq; if (gap < 0.5 || gap > 14) return;
+    if (!best || Math.abs(lat) < Math.abs(best)) { best = lat; twinHW = hq; }
+  });
+  if (best == null) return null; const sg = Math.sign(best);
+  const gap = Math.abs(best) - hw - twinHW; const h = Math.max(0.3, gap / 2);
+  return sg > 0 ? [hw + 0.05, hw + h] : [-hw - h, -hw - 0.05];
+}
 function roadSeg(s, gb, P, cols, zoneAt, occ, rnd) {
   const a = NET.SA[s], b = NET.SB[s], w = NET.SW[s], c = NET.WC[w], fl = NET.WF[w];
   const ax = NET.NX[a], az = NET.NZ[a], bx = NET.NX[b], bz = NET.NZ[b]; let ya = NET.NE[a], yb = NET.NE[b];
@@ -302,9 +330,13 @@ function roadSeg(s, gb, P, cols, zoneAt, occ, rnd) {
       for (let t = m0; t < m1 - 0.5; t += step) { const t1 = Math.min(m1, t + len); const p0x = ax + dx * t, p0z = az + dz * t, p1x = ax + dx * t1, p1z = az + dz * t1; const y0 = ya + (yb - ya) * t / L + bias + 0.012, y1 = ya + (yb - ya) * t1 / L + bias + 0.012; sideStrip(mk, p0x, p0z, y0, p1x, p1z, y1, lx, lz, o - wid, o + wid, 0, 0, 4); }
     };
     if (!oneway) {
-      if (median) { /* built below */ } else if (c <= 2) { dash(-0.25, '#e8c440', true, 0.09); dash(0.25, '#e8c440', true, 0.09); } else dash(0, '#f0efe8', c <= 3);
+      if (median) { /* built below */ } else if (c <= 2 && !elev && m1 - m0 > 6) divider(gb, ax, az, ya + bias, bx, bz, yb + bias, dx, dz, lx, lz, m0 + 2, m1 - 2, -0.55, 0.55, L);
+      else if (c <= 2) { dash(-0.25, '#e8c440', true, 0.09); dash(0.25, '#e8c440', true, 0.09); } else dash(0, '#f0efe8', c <= 3);
       const per = lanes >> 1; for (let k = 1; k < per; k++) { dash(k * lw + (c <= 2 ? 0.6 : 0), '#ecebe4', false); dash(-k * lw - (c <= 2 ? 0.6 : 0), '#ecebe4', false); }
-    } else for (let k = 1; k < lanes; k++) dash(-hw + k * lw, '#ecebe4', false);
+    } else {
+      for (let k = 1; k < lanes; k++) dash(-hw + k * lw, '#ecebe4', false);
+      if (c <= 3 && !elev && !(fl & 8) && m1 - m0 > 10) { const g = twinGap(s, ax, az, bx, bz, dx, dz, lx, lz, hw); if (g) divider(gb, ax, az, ya + bias, bx, bz, yb + bias, dx, dz, lx, lz, m0 + 3, m1 - 3, g[0], g[1], L); }
+    }
     if (c <= 3) { dash(hw - 0.35, '#ecebe4', true, 0.1); dash(-hw + 0.35, '#ecebe4', true, 0.1); }
     // zebra crossings at big junctions
     if (c <= 3 && !elev) for (const [tt, ok] of [[m0 + 1.8, trimA > 0], [m1 - 1.8, trimB > 0]]) if (ok && m1 - m0 > 14) { mk.col('#f2f1ea'); for (let o = -hw + 0.6; o < hw - 0.4; o += 1.1) { const px = ax + dx * tt, pz = az + dz * tt, y0 = ya + (yb - ya) * tt / L + bias + 0.012; sideStrip(mk, px - dx * 1.4, pz - dz * 1.4, y0, px + dx * 1.4, pz + dz * 1.4, y0, lx, lz, o, o + 0.5, 0, 0, 4); } }
@@ -380,6 +412,47 @@ function junction(n, gb) {
   g.v(x, y, z, 0, 1, 0, x / 7, z / 7);
   for (let k = 0; k <= seg; k++) { const a = k / seg * Math.PI * 2; const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; g.v(px, y, pz, 0, 1, 0, px / 7, pz / 7); }
   for (let k = 0; k < seg; k++) g.I.push(b, b + 2 + k, b + 1 + k);
+}
+// ---- roundabouts (OSM junction=roundabout rings, flag 4): grass island with yellow-black kerb, fountain or statue
+let RBS = null;
+function roundabouts() {
+  if (RBS) return RBS; RBS = []; window.__RBS = RBS;
+  const seen = new Uint8Array(NET.SA.length);
+  for (let s0 = 0; s0 < NET.SA.length; s0++) {
+    if (seen[s0] || !(NET.WF[NET.SW[s0]] & 4)) continue;
+    const st = [s0], nodes = new Set(); let hw = 0; seen[s0] = 1;
+    while (st.length) { const s = st.pop(); hw = Math.max(hw, NET.WHW[NET.SW[s]]); for (const n of [NET.SA[s], NET.SB[s]]) { nodes.add(n); for (const q of segsAt(n)) if (!seen[q] && (NET.WF[NET.SW[q]] & 4)) { seen[q] = 1; st.push(q); } } }
+    if (nodes.size < 5) continue;
+    let cx = 0, cz = 0, y = 0; for (const n of nodes) { cx += NET.NX[n]; cz += NET.NZ[n]; y = Math.max(y, NET.NE[n]); } cx /= nodes.size; cz /= nodes.size;
+    if (y > 0.4) continue;
+    let r = 0, rmin = 1e9; for (const n of nodes) { const d = Math.hypot(NET.NX[n] - cx, NET.NZ[n] - cz); r += d; rmin = Math.min(rmin, d); } r /= nodes.size;
+    const inner = Math.min(rmin, r) - hw - 0.4; if (inner < 2.2 || inner > 90 || rmin < r * 0.55) continue;
+    RBS.push({ x: cx, z: cz, r: inner });
+  }
+  return RBS;
+}
+function island(rb, gb, P) {
+  const { x, z, r } = rb, seg = Math.max(16, Math.min(64, Math.round(r * 2.5))), y = 0.26;
+  // kerb ring (striped kerb texture), grass top
+  const kb = gb('kerb'); const gr = gb('conc').col('#5f8f3e');
+  for (let k = 0; k < seg; k++) {
+    const a0 = k / seg * Math.PI * 2, a1 = (k + 1) / seg * Math.PI * 2;
+    const x0 = x + Math.cos(a0) * r, z0 = z + Math.sin(a0) * r, x1 = x + Math.cos(a1) * r, z1 = z + Math.sin(a1) * r;
+    const nx = Math.cos((a0 + a1) / 2), nz = Math.sin((a0 + a1) / 2);
+    kb.wall(x0, z0, x1, z1, 0.02, y, nx, nz, 0, (r * 2 * Math.PI / seg) / 2, 0, 1, (nx * -(z1 - z0) + nz * (x1 - x0)) < 0);
+  }
+  const b = gr.n; gr.v(x, y, z, 0, 1, 0, 0, 0);
+  for (let k = 0; k <= seg; k++) { const a = k / seg * Math.PI * 2; gr.v(x + Math.cos(a) * r, y, z + Math.sin(a) * r, 0, 1, 0, Math.cos(a) * r / 4, Math.sin(a) * r / 4); }
+  for (let k = 0; k < seg; k++) gr.I.push(b, b + 2 + k, b + 1 + k);
+  const cg = gb('conc');
+  if (r > 9) { // fountain: basin + water + 2 tiers
+    cg.col('#d8d2c4').cyl(x, y, z, r * 0.42, r * 0.44, 0.55, 28, false); cg.col('#4a7fa8').cyl(x, y, z, r * 0.4, r * 0.4, 0.48, 28, true);
+    cg.col('#d8d2c4').cyl(x, y, z, 0.6, 0.8, 2.2, 12, true); cg.cyl(x, y + 2.2, z, 1.6, 1.4, 0.25, 16, true); cg.col('#a8d8ff').cyl(x, y + 2.45, z, 0.15, 0.3, 1.2, 8, true);
+    for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; P.trees.push([x + Math.cos(a) * r * 0.75, z + Math.sin(a) * r * 0.75, 0.55, 0]); }
+  } else if (r > 4) { // statue on a pedestal with flowers
+    cg.col('#cfc8b8').box(x, y, z, 2.0, 1.6, 2.0, 0); cg.col('#7a6a4a').box(x, y + 1.6, z, 0.7, 1.9, 0.5, 0); cg.cyl(x, y + 3.5, z, 0.28, 0.28, 0.45, 8, true);
+    cg.col('#e07a20'); for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2; cg.box(x + Math.cos(a) * r * 0.6, y, z + Math.sin(a) * r * 0.6, 0.6, 0.35, 0.6, a); }
+  } else { cg.col('#cfc8b8').cyl(x, y, z, 0.5, 0.6, 1.0, 10, true); P.trees.push([x, z, 0.5, 0]); }
 }
 function runwayMarks(mk, t) { /* subtle: runway edge/centre markings are handled by apron/runway colours */ }
 
@@ -510,9 +583,13 @@ function roadHit(x, z, r) { let hit = false; forSegsNear(x, z, r, (s) => { projS
 // ------------------------------------------------------------------ petrol pump (IndianOil / HP / BPCL / Nayara / Shell)
 const BRANDS = { 'indian oil': ['#f26f21', '#13247e', 'BharatOil'], 'hp': ['#0b4ea2', '#e31e24', 'HinduPetro'], 'hindustan': ['#0b4ea2', '#e31e24', 'HinduPetro'], 'bharat': ['#ffd200', '#1d4ea0', 'BHARAT FUELS'], 'bpcl': ['#ffd200', '#1d4ea0', 'BHARAT FUELS'], 'nayara': ['#5a2d82', '#f4a81d', 'Nayan Fuels'], 'essar': ['#5a2d82', '#f4a81d', 'Nayan Fuels'], 'shell': ['#ffd500', '#dd1d21', 'Shelby'], 'cng': ['#1a8a3a', '#ffffff', 'Dilli Gas CNG'], 'igl': ['#1a8a3a', '#ffffff', 'Dilli Gas CNG'] };
 export function brandOf(name) { const n = (name || '').toLowerCase(); for (const k in BRANDS) if (n.includes(k)) return BRANDS[k]; return BRANDS['indian oil']; }
-function petrolPump(p, gb, P, occ, cols) {
+export function pumpFrame(p) {
   const s = nearestSegLocal(p[1], p[2]); let x = p[1], z = p[2], fx = 0, fz = 1, ox = 1, oz = 0;
   if (s >= 0) { projSeg(s, x, z, _q); const a = NET.SA[s], b = NET.SB[s]; const L = NET.SL[s]; fx = (NET.NX[b] - NET.NX[a]) / L; fz = (NET.NZ[b] - NET.NZ[a]) / L; const sd = _q.d >= 0 ? 1 : -1; ox = fz * sd; oz = -fx * sd; const hw = NET.WHW[NET.SW[s]]; x = _q.px + ox * (hw + 12); z = _q.pz + oz * (hw + 12); }
+  return { x, z, fx, fz, ox, oz };
+}
+function petrolPump(p, gb, P, occ, cols) {
+  let { x, z, fx, fz, ox, oz } = pumpFrame(p);
   const ry = Math.atan2(fx, fz); const at = (u, v) => [x + ox * u + fx * v, z + oz * u + fz * v];
   const [c1, c2, label] = brandOf(p[0] + ' ' + p[3]); const H = 5.6, g = gb('conc');
   g.col('#f4f4f0').box(x, H, z, 14, 0.9, 22, ry); g.col(c1).box(x, H + 0.05, z, 14.1, 0.55, 22.1, ry); g.col(c2).box(x, H + 0.6, z, 14.12, 0.25, 22.12, ry);

@@ -71,9 +71,14 @@ export const UI = {
       const row = document.createElement('div'); row.className = 'shop-row';
       const can = it.can ? it.can() : true; const owned = it.owned && it.owned();
       row.innerHTML = `<div><b>${it.name}</b><small>${it.desc || ''}</small></div><button class="mini-btn" ${(!can || owned) ? 'disabled' : ''}>${owned ? 'Le liya' : fmt(it.price)}</button>`;
-      row.querySelector('button').addEventListener('click', () => {
+      row.querySelector('button').addEventListener('click', async () => {
+        const title = $('shop-title').textContent || 'Dukaan';
+        if (G.pay && it.price > 0 && !it.noUpi && !/^Bank of Dilli/.test(title)) {
+          const ok = await G.pay(it.price, title); G.paused = true; if (!ok) return;
+          it.buy(); if (this.overlay === 'shop') this.renderShop(); return;
+        }
         if (G.money < it.price) { this.toast('Paise kam hain', 'warn'); G.audio?.ui('fail'); return; }
-        G.game.spend(it.price); it.buy(); G.audio?.coin(); this.renderShop();
+        G.game.spend(it.price); it.buy(); G.audio?.coin(); if (this.overlay === 'shop') this.renderShop();
       });
       body.appendChild(row);
     }
@@ -186,14 +191,14 @@ export const UI = {
   },
   msg(who, t) { (G.msgs = G.msgs || []).push({ who, t, day: G.day }); },
   saveCode() {
-    const M = G.missions; const d = { v: 2, money: G.money, day: G.day, clock: Math.round(G.clock), idx: M.storyIdx, best: M.story.map(m => m.best || (m.done ? 1 : 0)), bonds: G.bonds, skills: G.skills, weapons: G.weapons, ammo: G.ammo, respect: G.respect, flags: G.flags, stats: G.stats, diary: (G.diary || []).slice(-12) };
+    const M = G.missions; const d = { v: 2, money: G.money, day: G.day, clock: Math.round(G.clock), idx: M.storyIdx, best: M.story.map(m => m.best || (m.done ? 1 : 0)), bonds: G.bonds, skills: G.skills, weapons: G.weapons, ammo: G.ammo, respect: G.respect, flags: G.flags, stats: G.stats, diary: (G.diary || []).slice(-12), eco: G.eco, l5: G.l5 };
     return 'SNP2.' + btoa(unescape(encodeURIComponent(JSON.stringify(d))));
   },
   loadCode(code) {
     try {
       if (!code.startsWith('SNP2.')) return false; const d = JSON.parse(decodeURIComponent(escape(atob(code.slice(5))))); const M = G.missions;
       if (M.active) M.abort(M.active);
-      Object.assign(G, { money: d.money, day: d.day, clock: d.clock, respect: d.respect }); Object.assign(G.bonds, d.bonds); Object.assign(G.skills, d.skills); Object.assign(G.weapons, d.weapons); Object.assign(G.ammo, d.ammo); Object.assign(G.flags, d.flags); Object.assign(G.stats, d.stats); G.diary = d.diary || [];
+      Object.assign(G, { money: d.money, day: d.day, clock: d.clock, respect: d.respect }); Object.assign(G.bonds, d.bonds); Object.assign(G.skills, d.skills); Object.assign(G.weapons, d.weapons); Object.assign(G.ammo, d.ammo); Object.assign(G.flags, d.flags); Object.assign(G.stats, d.stats); G.diary = d.diary || []; if (d.eco) G.eco = Object.assign(G.eco || {}, d.eco); if (d.l5) G.l5 = Object.assign(G.l5 || {}, d.l5);
       M.storyIdx = Math.min(d.idx, M.story.length); M.story.forEach((m, i) => { m.done = i < M.storyIdx; const b = d.best[i]; m.best = b && typeof b === 'object' ? b : null; });
       return true;
     } catch (e) { return false; }
@@ -279,7 +284,7 @@ export const UI = {
     const e = this.el;
     e.hp.style.width = Math.max(0, P.hp / P.maxHp * 100) + '%';
     e.ar.style.width = Math.max(0, P.armor) + '%'; e.ar.parentElement.style.opacity = P.armor > 0 ? 1 : 0.35;
-    e.st.style.width = Math.max(0, G.stamina / (100 + G.skills.stamina) * 100) + '%';
+    e.st.style.width = Math.max(0, G.stamina / ((100 + G.skills.stamina) * (1 - Math.max(0, (G.l5?.fat || 0) - 0.25) * 0.6)) * 100) + '%';
     e.hu.style.width = Math.max(0, G.hunger) + '%';
     const hh = Math.floor(G.clock / 60) % 24, mm = Math.floor(G.clock % 60);
     const ct = `${pad(hh)}:${pad(mm)}` + (G.weather && G.weather.rain > 0.08 ? ' · ' + G.weather.label : ''); if (e.clock.textContent !== ct) e.clock.textContent = ct;

@@ -46,13 +46,18 @@ const CARS = [
   { type: 'sports', name: 'Sonic GT Sports', price: 350000 },
   { type: 'super', name: 'Vayu GT Supercar', price: 1200000 },
 ];
-const OUTFITS = [
+export const OUTFITS = [
   { id: 'street', name: 'Street Tee + Jeans', price: 800, look: { top: 'tee', tc: '#2b2d42', pants: '#2a3550' } },
   { id: 'formal', name: 'Formal Shirt + Trouser', desc: 'Office naukri ke liye zaroori', price: 2500, look: { top: 'shirt', tc: '#e9eef5', pants: '#22252b' } },
   { id: 'kurta', name: 'Rajasthani Kurta', price: 1800, look: { top: 'kurta', tc: '#f2a541', pants: '#efe9dc' } },
   { id: 'leather', name: 'Leather Jacket', desc: 'Gangster style · Izzat +2', price: 6000, look: { top: 'jacket', tc: '#1a1a1d', inner: '#7a1e22', pants: '#1c1c22' }, respect: 2 },
   { id: 'suit', name: 'Designer Suit', desc: 'CEO / Neta look · dating +', price: 18000, look: { top: 'jacket', tc: '#15161b', inner: '#f4f4f4', pants: '#15161b' }, respect: 4, charm: 10 },
   { id: 'red', name: 'Arjun ki Laal Jacket', price: 0, look: { top: 'jacket', tc: '#5a1a1a', pants: '#1f2430' } },
+  { id: 'blazer', name: 'Tailored Blazer Suit (casual)', desc: 'Michael-style · navy blazer + open shirt · Izzat +3', price: 12000, look: { top: 'jacket', tc: '#22304a', inner: '#dfe8f2', pants: '#2a2e36' }, respect: 3, charm: 6 },
+  { id: 'polo', name: 'Polo T-shirt + Chinos', desc: 'Weekend look · golf club vibes', price: 3200, look: { top: 'shirt', tc: '#f2f0ea', pants: '#b79f78' }, charm: 3 },
+  { id: 'polonavy', name: 'Navy Polo + Khaki Chinos', desc: 'Smart casual', price: 3400, look: { top: 'shirt', tc: '#1d2f55', pants: '#c8b08a' }, charm: 3 },
+  { id: 'leatherbrown', name: 'Brown Leather Jacket + Black Tee', desc: 'Biker look · Izzat +2', price: 7500, look: { top: 'jacket', tc: '#4a2a18', inner: '#121214', pants: '#24262c' }, respect: 2 },
+  { id: 'linen', name: 'Linen Shirt + White Trouser', desc: 'Dilli summer special', price: 4200, look: { top: 'shirt', tc: '#cfe3ef', pants: '#ecebe4' } },
 ];
 const GUARDS = [
   { id: 'bouncer', name: 'Bouncer (lathi/mukka)', sal: 6000, weapon: 'fists', hp: 220 },
