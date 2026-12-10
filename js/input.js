@@ -71,7 +71,9 @@ export const Input = {
       this.tilt = Math.max(-1, Math.min(1, t / 28));
     });
     const KM = { KeyF: 'enter', Enter: 'enter', KeyJ: 'fire', KeyQ: 'weapon', KeyE: 'interact', KeyM: 'map', KeyP: 'phone', KeyH: 'horn', Space: 'jump', ShiftLeft: 'sprint', ShiftRight: 'sprint', Escape: 'pause', KeyR: 'reset', KeyT: 'radio', KeyC: 'cam', KeyX: 'surrender', ControlLeft: 'handbrake' };
+    const typing = (e) => { const t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); };
     addEventListener('keydown', (e) => {
+      if (typing(e)) return;
       if (e.repeat) { if (this.keys[e.code]) return; }
       this.keys[e.code] = true; const k = KM[e.code];
       if (k) { if (!this.held[k]) this.pressed[k] = true; this.held[k] = true; }

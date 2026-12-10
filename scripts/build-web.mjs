@@ -3,7 +3,7 @@
 import { cpSync, rmSync, mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 const out = 'www';
 rmSync(out, { recursive: true, force: true }); mkdirSync(out);
-for (const f of ['index.html', 'style.css']) cpSync(f, `${out}/${f}`);
+for (const f of ['index.html', 'style.css', 'manifest.webmanifest']) cpSync(f, `${out}/${f}`);
 cpSync('js', `${out}/js`, { recursive: true });
 cpSync('assets', `${out}/assets`, { recursive: true });
 const T = 'node_modules/three';

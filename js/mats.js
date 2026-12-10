@@ -34,7 +34,8 @@ function antiTile(m, scale = 0.043, amt = 0.35) {
 }
 export function buildMaterials(maxAniso = 8) {
   const std = (o) => new THREE.MeshStandardMaterial(o);
-  M.road = std({ map: tex('road_c'), normalMap: tex('road_n', false), normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.9, color: '#a6a4a0' });
+  // v7: 2K CC0 asphalt (ambientCG Asphalt031) with real roughness map -> polished tyre tracks catch the sun
+  M.road = std({ map: tex('road2_c'), normalMap: tex('road2_n', false), normalScale: new THREE.Vector2(0.8, 0.8), roughnessMap: tex('road2_r', false), roughness: 1.0, color: '#b0aea8' });
   antiTile(M.road, 0.031, 0.5);
   M.pave = std({ map: tex('side_c'), normalMap: tex('side_n', false), roughness: 0.9, vertexColors: true, envMapIntensity: 0.5 });
   // grid tiles: no anti-tiling

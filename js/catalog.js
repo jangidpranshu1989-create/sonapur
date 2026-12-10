@@ -176,6 +176,68 @@ const L = [
   ['ambulance_omni', 'van', 'Maruvi Omni Ambulance', 110, { len: 3.37, wid: 1.4, h: 1.64, colors: [WHITE], stripe: '#c8202a', siren: 'amb', decal: 'AMBULANCE' }],
   ['fire', 'truck', 'Delhi Fire Service Tender', 90, { len: 8, colors: ['#c8101a'], fire: true, siren: 'fire', hp: 400 }],
   ['fire_small', 'tempo', 'Fire Quick Response Pickup', 110, { len: 5.0, wid: 1.7, h: 2.1, colors: ['#c8101a'], fire: true, siren: 'fire' }],
+  // ---------------- v5 additions (Delhi street list)
+  ['suv_tharroxx', 'suv', 'Mahavir Thaar Roxx (5-door)', 165, { len: 4.43, wid: 1.87, h: 1.92, offroad: true, colors: [BLACK, WHITE, '#7a1e1e', '#3a4a2a', '#c9a24a'] }],
+  ['suv_thar3', 'suv', 'Mahavir Thaar 3-Door', 155, { len: 3.98, wid: 1.82, h: 1.9, offroad: true, colors: [BLACK, RED, '#3a4a2a', WHITE] }],
+  ['suv_scorpioc', 'suv', 'Mahavir Skorpio Classic', 150, { len: 4.46, wid: 1.82, h: 1.99, colors: [BLACK, WHITE, SILVER] }],
+  ['suv_punch', 'suv', 'Taaj Panch', 150, { len: 3.83, wid: 1.74, h: 1.62, colors: [ORANGE, WHITE, SKY, GREY], twoTone: BLACK }],
+  ['suv_vitara', 'suv', 'Maruvi Grand Vitaara Hybrid', 180, { len: 4.35, wid: 1.8, h: 1.64 }],
+  ['suv_jimny', 'suv', 'Maruvi Jimmy 4x4', 145, { len: 3.98, wid: 1.65, h: 1.72, offroad: true, colors: ['#c9d63a', WHITE, BLACK, '#2e3a2a'] }],
+  ['suv_gurkha', 'suv', 'Shakti Gorkha 4x4', 135, { len: 4.12, wid: 1.81, h: 2.08, offroad: true, snorkel: true, colors: ['#e0601f', '#3a4a2a', WHITE, BLACK] }],
+  ['muv_hycross', 'muv', 'Toyoda Inova Haikross', 180, { len: 4.76, wid: 1.85, h: 1.79 }],
+  ['sedan_virtus', 'sedan', 'Volksbagh Virtas GT', 205, { len: 4.56, wid: 1.75, colors: [RED, WHITE, '#1d3a6a', BLACK] }],
+  ['sedan_aura', 'sedan', 'Hyundra Aaura', 165, { len: 3.99, wid: 1.68 }],
+  ['bike_hf', 'bike', 'Veer HF Dilux', 90, { colors: [BLACK, RED, BLUE] }],
+  ['bike_gt650', 'bike', 'Rajwada Continental GT 650', 170, { colors: ['#b51a1a', BLACK, '#c9c9c9'], cafe: true, hp: 70 }],
+  ['bike_ns200', 'bike', 'Bajrang Pulsur NS200', 140, { colors: [RED, BLACK, '#e0e0e0'] }],
+  ['bike_mt15', 'bike', 'Yamaho MT-Fifteen', 135, { colors: ['#1a3a8a', BLACK, '#5a5f6a'] }],
+  ['bike_zx10r', 'bike', 'Kawaaki Ninja ZX-10R', 299, { colors: ['#4cc010', BLACK], fairing: true, stripe: BLACK, hp: 150 }],
+  ['scooter_xl100', 'scooter', 'Tejas XL-Sau Moped', 60, { colors: ['#1a3a8a', RED, BLACK], box: true }],
+  ['tempo_vikram', 'rickshaw', 'Vikram 6-Seater Tempo', 70, { len: 3.6, wid: 1.5, h: 2.0, colors: ['#2a6ab8'], top: '#f2f2ee', commercial: 1 }],
+  ['rickshaw_gy', 'rickshaw', 'Bajrang Hara-Peela CNG Auto', 70, { colors: ['#1f8a3a'], top: '#f2c80f', commercial: 1 }],
+  ['bus_orange', 'bus', 'DTC Low-Floor (Narangi)', 80, { colors: ['#e0701f'], dtc: true, commercial: 1 }],
+  ['bus_feeder', 'bus', 'Delhi Metro Feeder Bus', 75, { len: 8, wid: 2.3, h: 2.9, colors: ['#1f8a7a'], commercial: 1 }],
+  ['bus_dd', 'bus', 'Dilli Darshan Double-Decker', 70, { len: 11, h: 4.4, colors: ['#c8202a'], dd: true, commercial: 1 }],
+  ['bus_sleeper', 'bus', 'Volvi Sleeper Coach (AC)', 110, { len: 13.5, h: 3.7, colors: ['#f2f2ee', '#1d3a6a'], sleeper: true, commercial: 1 }],
+  ['van_magic', 'van', 'Taaj Magik Van', 90, { len: 3.8, wid: 1.5, h: 1.9, colors: [WHITE, '#f2c80f'], commercial: 1 }],
+  ['van_milk', 'van', 'Doodh Seva Milk Van', 100, { len: 4.6, wid: 1.8, h: 2.3, colors: [WHITE], stripe: '#1f4fbf', decal: 'DOODH', commercial: 1 }],
+  ['truck_16w', 'truck', 'BharatBenj 16-Wheeler (Horn OK Please)', 85, { len: 12, painted: true, colors: ['#e0601f', '#c8202a', '#2a6ab8', '#2a8a3a'], commercial: 1, hp: 420 }],
+  ['truck_oil', 'truck', 'Ashwa Tel Tanker', 80, { len: 9.5, tanker: '#e8e8e8', colors: ['#c8202a'], commercial: 1 }],
+  ['truck_mixer', 'truck', 'Cement Mixer (Transit)', 75, { len: 8.2, mixer: true, colors: ['#f2c80f', WHITE], commercial: 1 }],
+  ['truck_canter', 'truck', 'Ekta Canter Truck', 95, { len: 6.8, wid: 2.1, h: 2.9, box: '#2a6ab8', colors: [WHITE], commercial: 1 }],
+  ['truck_tow', 'truck', 'Flatbed Tow Truck', 95, { len: 7.5, flatbed: true, colors: ['#f2c80f', WHITE], commercial: 1 }],
+  ['truck_crane', 'truck', 'Hydra Mobile Crane', 50, { len: 7.8, crane: true, colors: ['#f2c80f'], commercial: 1 }],
+  ['jcb', 'tractor', 'JCB-style Backhoe Loader', 40, { len: 6.0, wid: 2.3, h: 3.0, jcb: true, colors: ['#f2b01f'], commercial: 1 }],
+  ['roller', 'tractor', 'Road Roller (Sadak Kootna)', 15, { len: 4.6, wid: 2.0, h: 2.9, roller: true, colors: ['#f2c80f'], commercial: 1 }],
+  ['vajra', 'truck', 'Vajra Riot Control Van', 80, { len: 8, wid: 2.4, h: 3.0, vajra: true, colors: ['#2a3a6a'], siren: 'police', cop: true, govt: true }],
+  ['army_stallion', 'truck', 'Ashwa Stallion Army Truck', 85, { len: 7.2, colors: ['#4b5320'], covered: '#4b5320', govt: true }],
+  ['army_gypsy', 'suv', 'Fauji Jipsy (Army)', 120, { len: 4.01, wid: 1.54, h: 1.88, colors: ['#4b5320'], offroad: true, govt: true }],
+  ['amb108', 'van', '108 Emergency Ambulance', 140, { len: 5.0, wid: 1.9, h: 2.4, colors: [WHITE], stripe: '#c8202a', siren: 'amb', decal: '108 AMBULANCE', hp: 180 }],
+  ['vip_fortuner', 'suv', 'VIP Kaali Fortunar (Laal Batti)', 190, { len: 4.79, wid: 1.86, h: 1.84, colors: [BLACK], beacon: true, govt: true }],
+  ['vip_scorpio', 'suv', 'VIP Convoy Skorpio (Escort)', 165, { len: 4.66, wid: 1.92, h: 1.86, colors: [WHITE], siren: 'police', stripe: '#1f4fbf', govt: true }],
+  ['super_huracan', 'super', 'Lamborgaadi Huraakan', 325, { colors: ['#8fd10f', '#f2b01f', '#e8e8e8', '#3a3a3e'] }],
+  ['sports_gtr', 'sports', 'Nisaan GT-Aar (Godzilla)', 315, { colors: [WHITE, '#a8a8ae', '#2a2a2a', '#1f3f8a'] }],
+  // ---------------- IBD3D-style garage (cars & bikes popular in Indian Bike Driving 3D)
+  ['sedan_rolls', 'sedan', 'Rolls-Raaj Ghost', 250, { len: 5.55, wid: 1.98, h: 1.57, acc: 15, hp: 140, colors: [BLACK, WHITE, '#3a2030', SILVER] }],
+  ['sedan_audi', 'sedan', 'Audee A-Six', 245, { len: 4.94, wid: 1.89, h: 1.46, acc: 16, colors: [WHITE, BLACK, SILVER, '#1f2f4a'] }],
+  ['sedan_amg', 'sedan', 'Mersedes AMG GT-63', 300, { len: 5.05, wid: 1.95, h: 1.45, acc: 21, colors: [BLACK, '#5a5e64', WHITE] }],
+  ['suv_endeavour', 'suv', 'Phord Endevar', 185, { len: 4.9, wid: 1.86, h: 1.84, hp: 180, colors: [WHITE, BLACK, '#4a4a4e'] }],
+  ['suv_legender', 'suv', 'Toyoda Fortunar Legendar', 195, { len: 4.8, wid: 1.86, h: 1.84, hp: 185, colors: [WHITE, BLACK] }],
+  ['suv_rangerover', 'suv', 'Range Rovar Vogue', 230, { len: 5.0, wid: 2.0, h: 1.87, hp: 200, colors: [BLACK, WHITE, '#3a3e44'] }],
+  ['suv_hummer', 'suv', 'Hammar H2', 180, { len: 5.17, wid: 2.06, h: 2.0, hp: 240, acc: 12, colors: ['#f2c200', BLACK, '#5a5a3a', WHITE] }],
+  ['super_bugatti', 'super', 'Bugaati Shiron', 400, { len: 4.54, wid: 2.04, h: 1.21, acc: 30, colors: ['#1a2a5a', BLACK, '#2a4ad0'] }],
+  ['super_koenig', 'super', 'Koenigsegh Jeskoo', 400, { len: 4.61, wid: 2.06, h: 1.21, acc: 30, colors: [WHITE, '#f2a01f', '#c01010'] }],
+  ['super_mclaren', 'super', 'MakLaren P-One', 350, { len: 4.59, wid: 1.95, h: 1.19, acc: 27, colors: ['#f26a1f', '#e8e8e8', '#1a1a1a'] }],
+  ['super_aventador', 'super', 'Lamborgaadi Aventadaar', 350, { len: 4.8, wid: 2.03, h: 1.14, acc: 27, colors: ['#f2b01f', '#2a8a2a', '#d01a1a', WHITE] }],
+  ['bike_h2r', 'bike', 'Kawaaki Ninja H2-Aar', 400, { colors: ['#2a2a2e', '#3a8a2a'], fairing: true, stripe: '#c0c0c0', hp: 160, acc: 30 }],
+  ['bike_diavel', 'bike', 'Dukaati Diavil', 270, { colors: ['#b01818', BLACK], hp: 120, acc: 24 }],
+  ['bike_benelli', 'bike', 'Benali TNT 600', 230, { colors: ['#2a7a3a', '#c01818', WHITE], hp: 90 }],
+  ['bike_vmax', 'bike', 'Yamaho V-Max', 260, { colors: [BLACK, '#4a4a4e'], len: 2.4, hp: 130, acc: 26 }],
+  ['bike_fz10', 'bike', 'Yamaho FZ-Das', 250, { colors: ['#1f3f8a', BLACK, '#808080'], hp: 110 }],
+  ['bike_duke1290', 'bike', 'Kayteem Dyuk 1290 Super', 280, { colors: ['#f26a1f', BLACK], hp: 120, acc: 26 }],
+  ['bike_duke200', 'bike', 'Kayteem Dyuk 200', 140, { colors: ['#f26a1f', WHITE], hp: 70 }],
+  ['bike_rs200', 'bike', 'Bajrang Pulsur RS200', 160, { colors: ['#c01818', '#1a3a8a', BLACK], fairing: true, hp: 75 }],
+  ['bike_supersplendor', 'bike', 'Veer Super Splendid 125', 100, { colors: [BLACK, RED, '#2a4a8a'], hp: 55 }],
 ];
 
 export const CATALOG = {};
@@ -195,7 +257,7 @@ const MIX_LOCAL = [['hatch', 20], ['sedan', 6], ['suv', 6], ['muv', 3], ['ricksh
 const MIX_HWY = [['hatch', 14], ['sedan', 12], ['suv', 14], ['muv', 8], ['truck', 16], ['bus', 7], ['tempo', 5], ['bike', 8], ['sports', 1], ['super', 0.5], ['tractor', 0.8], ['van', 2]];
 const MIX_PARK = [['hatch', 34], ['sedan', 14], ['suv', 12], ['muv', 6], ['bike', 16], ['scooter', 14], ['rickshaw', 3], ['van', 2]];
 const pickW = (m) => { let t = 0; for (const e of m) t += e[1]; let r = Math.random() * t; for (const e of m) { r -= e[1]; if (r <= 0) return e[0]; } return m[0][0]; };
-const EXCLUDE = new Set(['police', 'police_bolero', 'police_gypsy', 'police_innova', 'bike_police', 'army', 'army_truck', 'fire', 'fire_small', 'ambulance', 'ambulance_omni', 'suv_landcruiser', 'sedan_ambassador', 'super', 'sports', 'erick_school']);
+const EXCLUDE = new Set(['vajra', 'army_stallion', 'army_gypsy', 'vip_scorpio', 'amb108', 'police', 'police_bolero', 'police_gypsy', 'police_innova', 'bike_police', 'army', 'army_truck', 'fire', 'fire_small', 'ambulance', 'ambulance_omni', 'suv_landcruiser', 'sedan_ambassador', 'super', 'sports', 'erick_school']);
 export function pickTraffic(cls = 3, parked = false) {
   let k = pickW(parked ? MIX_PARK : cls <= 1 ? MIX_HWY : cls <= 3 ? MIX_MAIN : MIX_LOCAL);
   if (CATALOG[k] && !BY_BASE[k]) return k; // explicit id

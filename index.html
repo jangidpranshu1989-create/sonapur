@@ -8,6 +8,9 @@
 <meta name="screen-orientation" content="landscape" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<link rel="manifest" href="./manifest.webmanifest" />
+<link rel="apple-touch-icon" href="./assets/icon-192.png" />
 <title>DILLI — Kingpin Ki Kahani</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -23,6 +26,7 @@
 <body>
 <div id="app">
 <canvas id="game"></canvas>
+<button id="fs-btn" class="hidden" aria-label="Fullscreen">⛶ Fullscreen</button>
 
 <!-- TITLE -->
 <section id="title" class="screen">

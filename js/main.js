@@ -6,6 +6,7 @@ import { updateWorld } from './delhi/world.js';
 import { NET } from './delhi/net.js';
 import { toon, OUTLINE, canvasTex, clamp, lerp, angDiff, B } from './toon.js';
 import { vehicleCollisions, Vehicle, LIGHT_MAT, TAIL_MAT, prewarmCars } from './vehicle.js';
+import { preloadModels } from './vehmodels.js';
 import { setCheapMats } from './carmodel.js';
 import { initRender, resizeRender, dayNight, updateRender, renderFrame, addLampGlows, R } from './render.js';
 import { loadHumanAssets } from './human.js';
@@ -26,6 +27,12 @@ import { Weather } from './weather.js';
 import { Venues } from './venues.js';
 import { Net } from './net.js';
 import { Places } from './places.js';
+import { LifeSim } from './lifesim.js';
+import { Interiors } from './interiors.js';
+import { Civic } from './civic.js';
+import { NpcAI } from './npcai.js';
+import { Street } from './street.js';
+import { Apps } from './apps.js';
 
 const $ = (id) => document.getElementById(id);
 G.fx = FX; G.audio = Audio; G.police = Police; G.ui = UI; G.missions = Missions; G.life = Life; G.diary = [];
@@ -160,16 +167,16 @@ function updateCamera(dt) {
     return;
   }
   if (v) {
-    if (lookIdle > 1.2 && Math.abs(v.speed) > 2) { const want = v.speed < -1 ? v.heading + Math.PI : v.heading; G.camYaw += angDiff(G.camYaw, want) * Math.min(1, dt * 2.2); G.camPitch += (0.2 - G.camPitch) * Math.min(1, dt * 1.5); }
+    if (lookIdle > 1.2 && Math.abs(v.speed) > 2) { const want = v.speed < -1 ? v.heading + Math.PI : v.heading; G.camYaw += angDiff(G.camYaw, want) * Math.min(1, dt * 2.2); G.camPitch += (0.12 - G.camPitch) * Math.min(1, dt * 1.5); }
   } else if (G.player.anim.speed > 1 && lookIdle > 2.5 && !(PlayerCtl.aimT > 0)) {
     G.camYaw += angDiff(G.camYaw, P.heading) * Math.min(1, dt * 0.8);
   }
-  const want = v ? (G.settings.cam === 1 ? 5.2 + v.spec.len * 0.3 : 8.5 + v.spec.len * 0.4) + Math.min(4, Math.abs(v.speed) * 0.08) : (PlayerCtl.aimT > 0 && P.weapon !== 'fists' ? 3.8 : 5.2);
+  const want = v ? (G.settings.cam === 1 ? 3.4 + v.spec.len * 0.3 : 4.4 + v.spec.len * 0.4) + Math.min(3, Math.abs(v.speed) * 0.06) : (PlayerCtl.aimT > 0 && P.weapon !== 'fists' ? 3.8 : 5.2);
   camDist += (want - camDist) * Math.min(1, dt * 4);
   const fx = Math.sin(G.camYaw), fz = Math.cos(G.camYaw);
   const side = (!v && PlayerCtl.aimT > 0 && P.weapon !== 'fists') ? 0.9 : 0;
   const lx = tgt.x - fz * side, lz = tgt.z + fx * side;
-  const ly = tgt.y + (v ? 1.8 : 1.55);
+  const ly = tgt.y + (v ? Math.max(1.3, Math.min(2.6, v.spec.h * 0.85)) : 1.55);
   const cp = Math.cos(G.camPitch), sp = Math.sin(G.camPitch);
   let dx = -fx * cp, dy = sp, dz = -fz * cp;
   // collision
@@ -180,7 +187,7 @@ function updateCamera(dt) {
   if (G.shake > 0) { const s = G.shake * 0.35; px += (Math.random() - 0.5) * s; py += (Math.random() - 0.5) * s; pz += (Math.random() - 0.5) * s; G.shake = Math.max(0, G.shake - dt * 2.2); }
   camPos.set(px, py, pz); camera.position.copy(camPos);
   camLook.set(lx + fx * 2, ly + (v ? 0 : -0.1) - Math.max(0, G.camPitch - 0.6) * 0.6, lz + fz * 2); camera.lookAt(camLook);
-  if (v) { const fov = (Orient.w < Orient.h ? 78 : 62) + Math.min(14, Math.abs(v.speed) * 0.25); if (Math.abs(camera.fov - fov) > 0.2) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); } }
+  if (v) { const fov = (Orient.w < Orient.h ? 74 : 56) + Math.min(14, Math.abs(v.speed) * 0.25); if (Math.abs(camera.fov - fov) > 0.2) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); } }
   else { const fov = Orient.w < Orient.h ? 78 : 62; if (Math.abs(camera.fov - fov) > 0.2) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); } }
 }
 
@@ -313,9 +320,14 @@ async function build() {
   FX.init(scene); Weather.init(); Venues.init(); G.life = Life; if (res.glows) addLampGlows(res.glows);
   progress(0.9, 'Kirdaar taiyaar ho rahe hain…');
   await loadHumanAssets((p) => progress(0.9 + p * 0.08));
+  // v7: real vehicle models for the commonest traffic first (rest stream in while you play)
+  progress(0.98, 'Gaadiyan aa rahi hain…');
+  await Promise.race([preloadModels(['hatch_swift', 'hatch_alto', 'sedan_dzire', 'suv_creta', 'rickshaw', 'bike_splendor', 'scooter_activa', 'muv_innova', 'bus', 'truck', 'police', 'taxi', 'sedan', 'suv', 'van', 'erick']), new Promise(r => setTimeout(r, 12000))]);
   prewarmPeds(G.q.tier === 'lite' ? 8 : 12); prewarmCars([['police', 2], ['taxi', 2], ['rickshaw', 2], ['sedan', 2], ['suv', 1], ['van', 1]]);
   createPlayer(POI.station.x - 6, POI.station.z - 0.5);
   G.player.heading = G.camYaw = Math.atan2(20, -12);
+  try { LifeSim.init(); Interiors.init(); Civic.init(); } catch (e) { console.error('v5 init', e); }
+  try { NpcAI.init(); Street.init(); Apps.init(); } catch (e) { console.error('v6 init', e); }
   UI.init(); Input.init(); G.weatherSys = Weather; Net.init(); Places.init();
   // pre-warm traffic around the player
   for (let i = 0; i < 40; i++) { Traffic.carT = 0; Traffic.pedT = 0; Traffic.parkT = 0; Traffic.update(0.02); }
@@ -337,10 +349,22 @@ async function build() {
   }
 }
 let startMode = 'story';
-$('btn-start').addEventListener('click', () => { Audio.start(); startMode = 'story'; if (!built) build(); });
-$('btn-free')?.addEventListener('click', () => { Audio.start(); startMode = 'free'; if (!built) build(); });
-$('btn-online')?.addEventListener('click', () => { Audio.start(); startMode = 'online'; if (!built) build(); });
+// Browser "native" mode: fullscreen (hides the URL/address bar) + landscape lock on the first tap.
+// Must run inside the click handler (user gesture). iPhone Safari has no Fullscreen API, so there the
+// CSS rotation from orient.js plus "Add to Home Screen" (manifest: fullscreen/landscape) is the fallback.
+async function goNative() {
+  if (G.native) return;
+  const el = document.documentElement;
+  try { if (!document.fullscreenElement) await (el.requestFullscreen?.({ navigationUI: 'hide' }) || el.webkitRequestFullscreen?.()); } catch (e) { }
+  try { await screen.orientation?.lock?.('landscape'); } catch (e) { }
+  setTimeout(() => { Orient.update(); resize(); }, 250);
+}
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && G.mode === 'play' && matchMedia('(pointer:coarse)').matches) $('fs-btn')?.classList.remove('hidden'); else $('fs-btn')?.classList.add('hidden'); });
+$('btn-start').addEventListener('click', () => { goNative(); Audio.start(); startMode = 'story'; if (!built) build(); });
+$('btn-free')?.addEventListener('click', () => { goNative(); Audio.start(); startMode = 'free'; if (!built) build(); });
+$('btn-online')?.addEventListener('click', () => { goNative(); Audio.start(); startMode = 'online'; if (!built) build(); });
 if (new URLSearchParams(location.search).get('room')) startMode = 'online';
+$('fs-btn')?.addEventListener('click', () => goNative());
 $('btn-howto').addEventListener('click', () => $('howto').classList.toggle('hidden'));
 
 // ------------------------------------------------------------------ main loop
@@ -388,7 +412,7 @@ function step(dt) {
   for (const v of G.vehicles) { v.distToCam = Math.hypot(v.pos.x - cx, v.pos.z - cz); v.mesh.visible = v.distToCam < G.q.fogFar * 0.75; if (v.mesh.visible && v.setLod) v.setLod(v.distToCam > (G.q.lodDist || 120) && v !== P.vehicle); }
   pf('cull', () => cullTick());
   pf('world', () => updateWorld(dt, { position: P.vehicle ? P.vehicle.pos : P.pos })); pf('metro', () => updateMetro(dt, camera.position.x, camera.position.z));
-  pf('fx', () => FX.update(dt)); pf('missions', () => Missions.update(dt)); pf('life', () => Life.update(dt)); pf('ui', () => UI.update(dt)); pf('audio', () => Audio.update(dt));
+  pf('fx', () => FX.update(dt)); pf('missions', () => Missions.update(dt)); pf('life', () => Life.update(dt)); pf('l5', () => { LifeSim.update(dt); Interiors.update(dt); Civic.update(dt); try { NpcAI.update(dt); Street.update(dt); Apps.update(dt); } catch (e) { if (!G._v6e) { G._v6e = 1; console.error('v6', e); } } }); pf('ui', () => UI.update(dt)); pf('audio', () => Audio.update(dt));
   updateCamera(dt);
   pf('daynight', () => dayNightTick());
   pf('weather', () => Weather.update(dt, camera)); pf('venues', () => Venues.update(dt)); pf('places', () => Places.update(dt));
@@ -468,4 +492,4 @@ window.render_game_to_text = () => {
     bonds: G.bonds,
   });
 };
-window.__G = G; window.__dbg = { PlayerCtl, Vehicle, Input, spawnCop, Police, Actor };
+window.__G = G; window.__dbg = { Street, Apps, NpcAI, PlayerCtl, Vehicle, Input, spawnCop, Police, Actor };
