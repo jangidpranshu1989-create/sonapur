@@ -46,8 +46,11 @@ jobs:
         working-directory: godot
         run: |
           python3 tools/tex_import.py mobile
+          python3 tools/mesh_import.py lite
           godot --headless --path . --import || true
-          godot --headless --path . --export-debug "Android" ../build/android/Sonapur-Godot.apk
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=/tmp/debug.keystore GODOT_ANDROID_KEYSTORE_RELEASE_USER=androiddebugkey GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android
+          godot --headless --path . --export-release "Android" ../build/android/Sonapur-Godot.apk
+          ls -la ../build/android
       - uses: actions/upload-artifact@v4
         with:
           name: Sonapur-Godot
