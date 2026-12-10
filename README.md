@@ -8,7 +8,7 @@ area, airport and Rampur village. The old OSM Delhi map was removed in v9.
 
 - **Godot edition, web:** [dilli-kingpin.pplx.app](https://dilli-kingpin.pplx.app). The browser build uses Godot's Compatibility (WebGL 2) renderer and is about 150 MB on first load.
 - **Godot edition, Windows / Linux / Android APK:** download from the [godot-latest release](https://github.com/jangidpranshu1989-create/sonapur/releases/tag/godot-latest). The `.github/workflows/godot-build.yml` workflow builds these files.
-- **Classic Three.js edition:** [dilli-kingpin.pplx.app/classic/](https://dilli-kingpin.pplx.app/classic/). The APK is in the [latest release](https://github.com/jangidpranshu1989-create/sonapur/releases/tag/latest). Use `?q=low|medium|high|ultra` to pick graphics.
+- **Classic Three.js edition:** [dilli-kingpin.pplx.app/classic/index.html](https://dilli-kingpin.pplx.app/classic/index.html). The APK is in the [latest release](https://github.com/jangidpranshu1989-create/sonapur/releases/tag/latest). Use `?q=low|medium|high|ultra` to pick graphics.
 
 ## v10: Godot 4.7.2 photoreal edition (`godot/`)
 
