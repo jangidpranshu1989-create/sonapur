@@ -66,7 +66,7 @@ const ROOMS = {
   fashion: {
     name: 'Fashion Floor', W: 20, D: 14, build(g, R) {
       shell(g, R.W, R.D, '#e9e4dc', '#f4f1ec');
-      sign(g, R.label || 'DILLI FASHION', 'Men · Women · Accessories', '#111', '#e8c66a', 0, 3.8, R.D / 2 - 0.12, Math.PI, 6, 1.1);
+      sign(g, R.label || 'SONAPUR FASHION', 'Men · Women · Accessories', '#111', '#e8c66a', 0, 3.8, R.D / 2 - 0.12, Math.PI, 6, 1.1);
       const racks = OUTFITS.filter(f => f.price > 0);
       racks.forEach((f, i) => {
         const col = i % 4, row = Math.floor(i / 4); const x = -7 + col * 4.6, z = 4.5 - row * 3.4;
@@ -78,7 +78,7 @@ const ROOMS = {
       });
       // trial mirror + counter + sunglasses
       box(g, 1.4, 2.4, 0.06, M('#d8e6f0', { metalness: 1, roughness: 0.04 }), 8.5, 0, -4, {}, true); sign(g, 'TRIAL ROOM', '', '#333', '#fff', 8.5, 2.7, -4.05, Math.PI, 1.6, 0.35);
-      box(g, 3.2, 1.0, 0.8, '#2b2b2f', -7, 0, -4.5, {}, true); sign(g, 'BILLING', 'DilliPay UPI · Cards · Cash', '#5f259f', '#fff', -7, 2.4, -4.95, 0, 2.6, 0.6);
+      box(g, 3.2, 1.0, 0.8, '#2b2b2f', -7, 0, -4.5, {}, true); sign(g, 'BILLING', 'SonapurPay UPI · Cards · Cash', '#5f259f', '#fff', -7, 2.4, -4.95, 0, 2.6, 0.6);
       box(g, 1.2, 1.0, 0.6, '#111', -2.5, 0, -4.5, {}, true); for (let k = 0; k < 4; k++) box(g, 0.18, 0.05, 0.08, '#0b0b0b', -2.9 + k * 0.27, 1.02, -4.5, { metalness: 0.6, roughness: 0.1 });
       R.npc.push(staff(g, { g: 'f', skin: '#e0b08a', hair: 'Hair_Buns', hc: '#120d0b', top: 'shirt', tc: '#111', pants: '#111', shoes: '#111' }, -7, -5.2, 0));
       R.st.push({ x: -2.5, z: -3.6, t: 'Aviator Sunglasses ₹1,800 / pehno-utaro', fn: () => shades() });
@@ -89,7 +89,7 @@ const ROOMS = {
   police: {
     name: 'Police Thana', W: 14, D: 12, build(g, R) {
       shell(g, R.W, R.D, '#9a9486', '#d9cfb8');
-      sign(g, 'DELHI POLICE', 'Shanti · Seva · Nyay', '#0b3d91', '#fff', 0, 3.8, R.D / 2 - 0.12, Math.PI, 5, 1);
+      sign(g, 'SONAPUR POLICE', 'Shanti · Seva · Nyay', '#0b3d91', '#fff', 0, 3.8, R.D / 2 - 0.12, Math.PI, 5, 1);
       box(g, 3.2, 1.0, 1.0, '#5a3d24', 0, 0, 2.5, {}, true); box(g, 0.5, 0.06, 0.35, '#e8e8e0', 0.6, 1.0, 2.5); sign(g, 'FIR / SHIKAYAT', 'Duty Officer', '#7a1a1a', '#fff', 0, 2.3, 1.95, 0, 2.2, 0.5);
       R.npc.push(staff(g, LOOKS.vikram || LOOKS.cop, 0, 3.4, Math.PI));
       for (let i = 0; i < 4; i++) box(g, 1.6, 0.45, 0.5, '#4a4a4a', -5 + i * 0.0, 0, -3 + i * 1.3, {}, true);
@@ -114,9 +114,9 @@ const ROOMS = {
     },
   },
   college: {
-    name: 'DU North Campus', W: 20, D: 14, build(g, R) {
+    name: 'DU College Road', W: 20, D: 14, build(g, R) {
       shell(g, R.W, R.D, '#b9ad97', '#efe6d2');
-      sign(g, 'UNIVERSITY OF DILLI', 'North Campus · Arts Faculty', '#7a1a1a', '#fff', 0, 3.8, R.D / 2 - 0.12, Math.PI, 6, 1);
+      sign(g, 'SONAPUR UNIVERSITY', 'College Road · Arts Faculty', '#7a1a1a', '#fff', 0, 3.8, R.D / 2 - 0.12, Math.PI, 6, 1);
       box(g, 5, 1.8, 0.08, '#1f3a2c', -4, 1.1, 6.8); // blackboard
       for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) { const x = -7 + c * 2.2, z = 3.5 - r * 1.8; box(g, 1.6, 0.75, 0.6, '#8a5a32', x, 0, z, {}, true); box(g, 1.4, 0.45, 0.4, '#5a3a20', x, 0, z - 0.6); }
       // canteen
@@ -139,14 +139,14 @@ const ROOMS = {
 const DOORS = [
   { room: 'gym', at: () => VENUE.gym, label: 'Iron Akhada Gym — andar jao', c: '#ff3d3d' },
   { room: 'fashion', at: () => VENUE.mall, label: 'Select Citywalk — Fashion floor (andar jao)', c: '#ff6fa8', sub: 'SELECT CITYWALK · SAKET' },
-  { room: 'fashion', at: () => ({ x: -1080, z: -2150 }), label: 'CP Showroom, Connaught Place — andar jao', c: '#ff6fa8', sub: 'CONNAUGHT PLACE SHOWROOM' },
-  { room: 'fashion', at: () => ({ x: 1080, z: 4830 }), label: 'Lajpat Nagar Central Market — kapde (andar jao)', c: '#ff6fa8', sub: 'LAJPAT NAGAR FASHION' },
+  { room: 'fashion', at: () => ({ x: 270, z: -14 }), label: 'Phoenix Mall Showroom — andar jao', c: '#ff6fa8', sub: 'PHOENIX MALL FASHION' },
+  { room: 'fashion', at: () => ({ x: -350, z: 16 }), label: 'Sadar Bazaar — kapde (andar jao)', c: '#ff6fa8', sub: 'SADAR BAZAAR FASHION' },
   { room: 'police', at: () => POI.police, label: 'Police HQ — FIR / Shikayat (andar jao)', c: '#7ad1ff', off: [6, 0] },
-  { room: 'police', at: () => ({ x: -1496.6, z: -1874.8 }), label: 'Connaught Place Police Station — andar jao', c: '#7ad1ff' },
-  { room: 'police', at: () => ({ x: 1049.6, z: 4942.8 }), label: 'Lajpat Nagar Police Station — andar jao', c: '#7ad1ff' },
-  { room: 'court', at: () => ({ x: -1180, z: -6060 }), label: 'Tis Hazari District Court — andar jao', c: '#e8c66a', key: 'tishazari' },
-  { room: 'court', at: () => ({ x: -350, z: 10180 }), label: 'Saket District Court — andar jao', c: '#e8c66a', key: 'saket' },
-  { room: 'college', at: () => POI.college, label: 'DU North Campus — andar jao', c: '#ffb02e', off: [8, 4] },
+  { room: 'police', at: () => ({ x: -100, z: -307 }), label: 'Kotwali Police Station — andar jao', c: '#7ad1ff' },
+  { room: 'police', at: () => ({ x: -1600, z: 112 }), label: 'Rampur Police Chowki — andar jao', c: '#7ad1ff' },
+  { room: 'court', at: () => ({ x: -300, z: -170 }), label: 'Sonapur District Court — andar jao', c: '#e8c66a', key: 'tishazari' },
+  { room: 'court', at: () => ({ x: -1700, z: 170 }), label: 'Rampur Tehsil Court — andar jao', c: '#e8c66a', key: 'saket' },
+  { room: 'college', at: () => POI.college, label: 'DU College Road — andar jao', c: '#ffb02e', off: [8, 4] },
 ];
 export const COURTS = [];
 

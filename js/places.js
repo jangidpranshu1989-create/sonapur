@@ -9,24 +9,24 @@ import { PlayerCtl } from './player.js';
 import { fmt } from './ui.js';
 
 export const PLACES = [
-  { k: 'gunshop', at: POI.gunshop, name: 'Shastra Bhandar (Gun Shop)', area: 'Paharganj', c: '#c9ff5c', what: 'Pistol, SMG, shotgun, rifle, goliyan, armour', img: 'gunshop' },
-  { k: 'home', at: POI.home, name: 'Ghar (Rathore Niwas)', area: 'Lajpat Nagar', c: '#ffd166', what: 'So jao, game save, Maa ke saath khaana', img: 'home' },
-  { k: 'garage', at: POI.garage, name: 'Kabir Garage', area: 'Karol Bagh', c: '#7ad1ff', what: 'Gaadi repair', img: null },
+  { k: 'gunshop', at: POI.gunshop, name: 'Shastra Bhandar (Gun Shop)', area: 'Station Road', c: '#c9ff5c', what: 'Pistol, SMG, shotgun, rifle, goliyan, armour', img: 'gunshop' },
+  { k: 'home', at: POI.home, name: 'Ghar (Rathore Niwas)', area: 'Model Colony', c: '#ffd166', what: 'So jao, game save, Maa ke saath khaana', img: 'home' },
+  { k: 'garage', at: POI.garage, name: 'Kabir Garage', area: 'Sadar Bazaar', c: '#7ad1ff', what: 'Gaadi repair', img: null },
   { k: 'hospital', at: POI.hospital, name: 'AIIMS Trauma Centre', area: 'AIIMS', c: '#ff6b9a', what: 'Marne ke baad yahan uthoge', img: null },
-  { k: 'police', at: POI.police, name: 'Delhi Police HQ', area: 'ITO', c: '#7ad1ff', what: 'Police station', img: null },
-  { k: 'seaface', at: POI.seaface, name: 'India Gate Lawns', area: 'India Gate', c: '#ffb02e', what: 'Kartavya Path pe tehlo, ice-cream khao', img: null },
-  { k: 'docks', at: VENUE.docks, name: 'Azadpur Mandi Godown', area: 'Azadpur', c: '#9b59b6', what: 'Business property / Mafia HQ', img: null },
-  { k: 'showroom', at: VENUE.showroom, name: 'Shahi Motors (Car Showroom)', area: 'Karol Bagh', c: '#f0c24b', what: 'Gaadi kharido, car dealer business', img: 'showroom' },
-  { k: 'mall', at: VENUE.mall, name: 'Select Citywalk Mall', area: 'Saket', c: '#ff6fa8', what: 'Naye kapde, food court, movie', img: 'mall' },
+  { k: 'police', at: POI.police, name: 'Sonapur Police HQ', area: 'Civil Lines', c: '#7ad1ff', what: 'Police station', img: null },
+  { k: 'seaface', at: POI.seaface, name: 'Gandhi Park Lawns', area: 'Gandhi Park', c: '#ffb02e', what: 'Kartavya Path pe tehlo, ice-cream khao', img: null },
+  { k: 'docks', at: VENUE.docks, name: 'Rampur Mandi Godown', area: 'Rampur', c: '#9b59b6', what: 'Business property / Mafia HQ', img: null },
+  { k: 'showroom', at: VENUE.showroom, name: 'Shahi Motors (Car Showroom)', area: 'Sadar Bazaar', c: '#f0c24b', what: 'Gaadi kharido, car dealer business', img: 'showroom' },
+  { k: 'mall', at: VENUE.mall, name: 'Select Citywalk Mall', area: 'Mall Road', c: '#ff6fa8', what: 'Naye kapde, food court, movie', img: 'mall' },
   { k: 'realty', at: VENUE.realty, name: 'Sapna Realty (Property)', area: 'Greater Kailash', c: '#2ecc71', what: 'Flat, penthouse, haveli, business kharido', img: 'office' },
-  { k: 'rozgaar', at: VENUE.rozgaar, name: 'Rozgaar Kendra (Naukri)', area: 'ITO', c: '#5aa0ff', what: 'Job lo: delivery, guard, mechanic, office → CEO', img: 'office' },
-  { k: 'security', at: VENUE.security, name: 'Shera Security (Bodyguard)', area: 'Saket', c: '#ffb02e', what: 'Bodyguard rakho, monthly salary', img: 'security' },
-  { k: 'bank', at: VENUE.bank, name: 'Bank of Dilli', area: 'Connaught Place', c: '#ffd166', what: 'Paisa jama karo, byaaj, heist', img: 'bank' },
-  { k: 'club', at: VENUE.club, name: 'Club Neon (Party / Dating)', area: 'Hauz Khas', c: '#ff3df0', what: 'Party, dance, dating, relationship', img: 'club' },
+  { k: 'rozgaar', at: VENUE.rozgaar, name: 'Rozgaar Kendra (Naukri)', area: 'Civil Lines', c: '#5aa0ff', what: 'Job lo: delivery, guard, mechanic, office → CEO', img: 'office' },
+  { k: 'security', at: VENUE.security, name: 'Shera Security (Bodyguard)', area: 'Mall Road', c: '#ffb02e', what: 'Bodyguard rakho, monthly salary', img: 'security' },
+  { k: 'bank', at: VENUE.bank, name: 'Bank of Sonapur', area: 'CBD', c: '#ffd166', what: 'Paisa jama karo, byaaj, heist', img: 'bank' },
+  { k: 'club', at: VENUE.club, name: 'Club Neon (Party / Dating)', area: 'CBD', c: '#ff3df0', what: 'Party, dance, dating, relationship', img: 'club' },
   { k: 'race', at: VENUE.race, name: 'Race Start (Rally)', area: 'Pragati Maidan', c: '#ff2e63', what: 'Ring Road sprint, Grand Rally, NH-48 run', img: null },
-  { k: 'gym', at: VENUE.gym, name: 'Iron Akhada Gym', area: 'Lajpat Nagar', c: '#ff3d3d', what: 'Workout, stamina, boxing', img: 'gym' },
-  { k: 'party', at: VENUE.party, name: 'Jan Shakti Party Office', area: 'Lutyens Delhi', c: '#ff9a1a', what: 'Politician bano: party, rally, election', img: 'party' },
-  { k: 'haveli', at: VENUE.haveli, name: 'Ranawat Haveli (Mafia)', area: 'Mahipalpur', c: '#b5651d', what: 'Mafia bano: crew, turf, hafta', img: 'haveli' },
+  { k: 'gym', at: VENUE.gym, name: 'Iron Akhada Gym', area: 'Model Colony', c: '#ff3d3d', what: 'Workout, stamina, boxing', img: 'gym' },
+  { k: 'party', at: VENUE.party, name: 'Jan Shakti Party Office', area: 'Civil Lines', c: '#ff9a1a', what: 'Politician bano: party, rally, election', img: 'party' },
+  { k: 'haveli', at: VENUE.haveli, name: 'Ranawat Haveli (Mafia)', area: 'Rampur', c: '#b5651d', what: 'Mafia bano: crew, turf, hafta', img: 'haveli' },
 ];
 // shop-title keyword → interior image
 const INTERIOR = [
@@ -137,9 +137,9 @@ export const Places = {
       <h4>Kahin andar kaise jaayein</h4>
       <p>1. Phone → <b>Jagah</b> app kholo. 2. Kisi jagah par <b>GPS</b> (khud jao) ya <b>Taxi</b> (seedha pahuncho) dabao. 3. Wahan zameen par <b>chamakta ghera</b> aur naam ka board dikhega. 4. Ghere me khade ho — neeche button aayega (jaise "Shastra Bhandar kholo") — use dabao, andar chale jaoge.</p>
       <h4>Kaun si cheez kahan</h4>
-      <p><b>Gun shop</b>: Paharganj (Shastra Bhandar). <b>Mall, dating club, property, bodyguard</b>: South Delhi (Saket, Hauz Khas, GK). <b>Bank, naukri, party office</b>: Connaught Place / ITO / Lutyens. <b>Car showroom, garage</b>: Karol Bagh. <b>Mafia haveli</b>: Mahipalpur (airport ke paas). Dilli bahut badi hai — Ring Road, NH-48 aur flyovers se gaadi chalao, Metro ya taxi lo.</p>
+      <p><b>Gun shop</b>: Station Road (Shastra Bhandar). <b>Mall, dating club, property, bodyguard</b>: Mall Road &amp; CBD. <b>Bank, naukri, party office</b>: CBD / ITO / Lutyens. <b>Car showroom, garage</b>: Sadar Bazaar. <b>Mafia haveli</b>: Rampur (airport ke paas). Sonapur bahut badi hai — Ring Road, NH-48 aur flyovers se gaadi chalao, Metro ya taxi lo.</p>
       <h4>Career: kya kya ban sakte ho</h4>
-      <p><b>CEO</b>: NovaSoft (Nehru Place IT Tower) me formal kapde pehen ke naukri — Intern → Manager → VP → CEO (izzat 30 + ₹5L shares). <b>Neta</b>: Mahipalpur party office — Party join → 3 rally → MLA → 5 vikas kaam → Mantri (izzat 50) → CM chunav (izzat 70). <b>Mafia Don</b>: Azadpur Mandi godown kharido → haveli me gang banao → paanchon gangs ke turf jeeto (har ilaake me 8 aadmi giraao) → Dilli ka Don.</p>
+      <p><b>CEO</b>: NovaSoft (Nehru Place IT Tower) me formal kapde pehen ke naukri — Intern → Manager → VP → CEO (izzat 30 + ₹5L shares). <b>Neta</b>: Rampur party office — Party join → 3 rally → MLA → 5 vikas kaam → Mantri (izzat 50) → CM chunav (izzat 70). <b>Mafia Don</b>: Rampur Mandi godown kharido → haveli me gang banao → paanchon gangs ke turf jeeto (har ilaake me 8 aadmi giraao) → Sonapur ka Don.</p>
       <h4>Paisa kaise kamaayein</h4>
       <p>Missions, Rozgaar Kendra ki naukri (Som–Shani, subah 8–11 duty shuru), property/business ki roz kamai, car dealer business, races.</p>
       <h4>Online dosto ke saath</h4>

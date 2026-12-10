@@ -21,14 +21,14 @@ function choose(title, items) {
     const iv = setInterval(() => { if (G.ui.overlay !== 'shop' && !document.querySelector('#l5 .sheet, #l5 .scan')) fin(null); }, 250);
   });
 }
-function nearestCourt(x, z) { let b = COURTS[0], bd = 1e9; for (const c of COURTS) { const d = Math.hypot(c.x - x, c.z - z); if (d < bd) { bd = d; b = c; } } return b || { x: -1180, z: -6060, name: 'Tis Hazari District Court' }; }
+function nearestCourt(x, z) { let b = COURTS[0], bd = 1e9; for (const c of COURTS) { const d = Math.hypot(c.x - x, c.z - z); if (d < bd) { bd = d; b = c; } } return b || { x: -300, z: -170, name: 'Sonapur District Court' }; }
 
 const C = {
   init() {
     G.civic = this;
-    VENUE.court = { x: -1180, z: -6060, name: 'Tis Hazari District Court', c: '#e8c66a', icon: '⚖' };
-    VENUE.court2 = { x: -350, z: 10180, name: 'Saket District Court', c: '#e8c66a', icon: '⚖' };
-    VENUE.du = { x: POI.college.x + 8, z: POI.college.z + 4, name: 'DU North Campus (college)', c: '#ffb02e', icon: 'U' };
+    VENUE.court = { x: -300, z: -170, name: 'Sonapur District Court', c: '#e8c66a', icon: '⚖' };
+    VENUE.court2 = { x: -1700, z: 170, name: 'Rampur Tehsil Court', c: '#e8c66a', icon: '⚖' };
+    VENUE.du = { x: POI.college.x + 8, z: POI.college.z + 4, name: 'Sonapur Degree College', c: '#ffb02e', icon: 'U' };
     // arrest → court hearing instead of straight to Tihar
     const game = G.game; if (game && !game._l5jail) {
       game._l5jail = true; const oj = game.jail.bind(game);
@@ -54,7 +54,7 @@ const C = {
     items.push({ name: 'Challan / jurmana bharo (wanted saaf)', desc: G.wanted ? `${G.wanted}★ — ${fmt(2500 * G.wanted)}` : 'Abhi koi wanted nahi', price: 2500 * Math.max(1, G.wanted), can: () => G.wanted > 0 });
     items.push({ name: 'Gaadi chori ki report (insurance)', desc: 'Aapki gaadi gaayab/jali? ₹8,000 claim', price: 0, can: () => G.lastCar && G.lastCar.dead && !G.flags.l5ins });
     const ids = Object.keys(GANGS);
-    G.ui.openShop('Delhi Police — Duty Officer', items.map((it, i) => ({ ...it, buy: () => {
+    G.ui.openShop('Sonapur Police — Duty Officer', items.map((it, i) => ({ ...it, buy: () => {
       if (i < ids.length) { const g = GANGS[ids[i]]; S.fir.push({ g: ids[i], d: G.day, raid: false }); G.ui.toast(`FIR No. ${100 + S.fir.length}/${G.day} darj — ${g.name}. Kal tak chhapa padega.`, 'ok'); G.respect = Math.min(100, (G.respect || 0) + 1); }
       else if (i === ids.length) { G.police.clear?.(); G.wanted = 0; G.ui.toast('Challan bhar diya — record saaf', 'ok'); }
       else { G.flags.l5ins = true; G.game.addMoney(8000, true); G.ui.toast('Insurance claim pass — ₹8,000', 'money'); }
@@ -65,7 +65,7 @@ const C = {
     for (const f of S.fir) if (!f.raid && G.day > f.d) {
       f.raid = true; const g = GANGS[f.g]; if (!g) continue;
       const E = G.eco; if (E) { E.gangRel = E.gangRel || {}; E.gangRel[f.g] = (E.gangRel[f.g] || 0) - 20; }
-      G.ui.toast(`Breaking: Delhi Police ne ${g.name} ke adde par chhapa maara — ${Math.random() < 0.5 ? g.boss + ' giraftaar' : '6 goonde pakde'}`, 'call');
+      G.ui.toast(`Breaking: Sonapur Police ne ${g.name} ke adde par chhapa maara — ${Math.random() < 0.5 ? g.boss + ' giraftaar' : '6 goonde pakde'}`, 'call');
       G.ui.msg?.('vikram', `Teri FIR par ${g.name} pe raid ho gayi. Ab woh tujhe dhoondhenge — sambhal ke.`);
     }
   },
@@ -102,8 +102,8 @@ const C = {
       G.audio?.coin?.(); return 'free';
     }
     if (o.bribe) { G.ui.toast('Rishwat pakdi gayi! Contempt of court — double saza', 'warn'); G.clock += 12 * 60; }
-    else G.ui.toast('Bail khaarij — Tihar bheja ja raha hai', 'warn');
-    S.kase = { status: 'Saza kaati (Tihar)', court: court.name };
+    else G.ui.toast('Bail khaarij — Zila Jail bheja ja raha hai', 'warn');
+    S.kase = { status: 'Saza kaati (Zila Jail)', court: court.name };
     return 'jail';
   },
   async courtDesk() {
@@ -126,8 +126,8 @@ const C = {
       { name: 'Chhatra Sangh chunav — campaign karo', desc: S.college ? 'Izzat +, Rajneeti me votes +' : 'Sirf students', price: 2000, can: () => !!S.college && S.college.campaign !== G.day },
       { name: 'College Fest ticket (raat ko concert)', desc: 'Dost/date ke saath · bond +', price: 500 },
     ];
-    const i = await choose('DU North Campus — Notice Board', items);
-    if (i === 0) { S.college = { name: 'DU North Campus', att: 0, days: 0, since: G.day, last: 0 }; G.ui.toast('Admission ho gaya! Class: Somvaar–Shanivaar 9am–3pm', 'ok'); }
+    const i = await choose('DU College Road — Notice Board', items);
+    if (i === 0) { S.college = { name: 'DU College Road', att: 0, days: 0, since: G.day, last: 0 }; G.ui.toast('Admission ho gaya! Class: Somvaar–Shanivaar 9am–3pm', 'ok'); }
     if (i === 1) { G.waypoint = { x: VENUE.race.x, z: VENUE.race.z }; G.ui.toast('Kabir & college gang: "Pragati Maidan aaja, race lagate hain!" (GPS set)', 'call'); if (G.interiors?.cur) G.interiors.exit(); }
     if (i === 2) { S.college.campaign = G.day; G.respect = Math.min(100, (G.respect || 0) + 2); if (G.eco) G.eco.votes = (G.eco.votes || 0) + 150; G.ui.toast('Campus campaign — "Arjun Bhaiya Zindabad!" Votes +150', 'ok'); }
     if (i === 3) { await G.game.fadeTo(async () => { G.clock = Math.max(G.clock, H(21)) + 120; for (const k of ['riya', 'kabir', 'meera']) if (G.bonds[k] != null) G.bonds[k] = Math.min(100, G.bonds[k] + 3); }, 'College fest — DJ, dhol aur bhangra!'); }
@@ -177,7 +177,7 @@ const C = {
       G.clock += H2.act === 'drive' ? 40 : 100; const k = H2.who; G.bonds[k] = Math.min(100, (G.bonds[k] ?? 50) + (H2.act === 'mall' ? 8 : 6));
       if (H2.act === 'dinner') { G.hunger = 100; Body.eat('dinner'); }
       if (G.eco?.love && G.eco.love[k] != null) G.eco.love[k] = Math.min(100, G.eco.love[k] + 8);
-    }, { dinner: 'Mast dinner — baatein, hasi-mazaak', mall: 'Shopping bags full — achha time beeta', drive: 'Lambi drive, purane gaane aur Dilli ki hawa' }[H2.act]);
+    }, { dinner: 'Mast dinner — baatein, hasi-mazaak', mall: 'Shopping bags full — achha time beeta', drive: 'Lambi drive, purane gaane aur Sonapur ki hawa' }[H2.act]);
     G.ui.toast(`Bond +${H2.act === 'mall' ? 8 : 6}`, 'ok'); G.waypoint = null; a.remove?.(); this.hang = null;
   },
   // ---------------------------------------------------------------- VIP convoy

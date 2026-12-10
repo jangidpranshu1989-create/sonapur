@@ -17,26 +17,26 @@ const workday = (d = G.day) => d % 7 !== 0;
 
 // ---------------------------------------------------------------- places
 export const VENUE = {
-  showroom: { x: -3560, z: -4250, name: 'Shahi Motors, Karol Bagh', c: '#f0c24b', icon: '₹' },
-  mall: { x: -1100, z: 9290, name: 'Select Citywalk Mall, Saket', c: '#ff6fa8', icon: 'M' },
-  realty: { x: 640, z: 6900, name: 'Sapna Realty, GK-1', c: '#2ecc71', icon: 'R' },
-  rozgaar: { x: 1100, z: -1720, name: 'Rozgaar Kendra, ITO', c: '#5aa0ff', icon: 'J' },
-  security: { x: -2300, z: 9950, name: 'Shera Security, Saket', c: '#ffb02e', icon: 'S' },
-  techpark: { x: 2150, z: 6850, name: 'Nehru Place IT Tower', c: '#7fd4ff', icon: 'T' },
-  bank: { x: -1420, z: -1700, name: 'Bank of Dilli, Parliament Street', c: '#ffd166', icon: 'B' },
-  club: { x: -3500, z: 6560, name: 'Club Neon, Hauz Khas Village', c: '#ff3df0', icon: '♥' },
-  gym: { x: 1250, z: 5000, name: 'Iron Akhada Gym, Lajpat Nagar', c: '#ff3d3d', icon: 'G' },
-  party: { x: -1700, z: -600, name: 'Jan Shakti Party Office, Ashoka Road', c: '#ff9a1a', icon: 'V' },
-  haveli: { x: -9930, z: 7520, name: 'Ranawat Haveli, Mahipalpur', c: '#b5651d', icon: 'T' },
-  race: { x: 1700, z: -250, name: 'Ring Road Race Start, Pragati Maidan', c: '#ff2e63', icon: 'F' },
-  docks: { x: -5200, z: -10520, name: 'Azadpur Mandi Godown', c: '#9b59b6', icon: 'D' },
+  showroom: { x: -470, z: -14, name: 'Shahi Motors, Sadar Bazaar', c: '#f0c24b', icon: '₹' },
+  mall: { x: 300, z: -14, name: 'Phoenix Sonapur Mall', c: '#ff6fa8', icon: 'M' },
+  realty: { x: -120, z: 170, name: 'Sapna Realty, Colony Road', c: '#2ecc71', icon: 'R' },
+  rozgaar: { x: 120, z: -470, name: 'Rozgaar Kendra, Station Road', c: '#5aa0ff', icon: 'J' },
+  security: { x: 470, z: 14, name: 'Shera Security, MG Road', c: '#ffb02e', icon: 'S' },
+  techpark: { x: 300, z: -330, name: 'Sonapur IT Tower, CBD', c: '#7fd4ff', icon: 'T' },
+  bank: { x: 470, z: -170, name: 'Bank of Sonapur, Mall Road', c: '#ffd166', icon: 'B' },
+  club: { x: 590, z: -330, name: 'Club Neon, CBD', c: '#ff3df0', icon: '♥' },
+  gym: { x: -470, z: 170, name: 'Iron Akhada Gym, Model Colony', c: '#ff3d3d', icon: 'G' },
+  party: { x: -470, z: -330, name: 'Jan Shakti Party Office, Civil Lines', c: '#ff9a1a', icon: 'V' },
+  haveli: { x: -2060, z: 140, name: 'Ranawat Haveli, Rampur', c: '#b5651d', icon: 'T' },
+  race: { x: 620, z: -60, name: 'Ring Road Race Start, NH-48 Chowk', c: '#ff2e63', icon: 'F' },
+  docks: { x: -1660, z: -50, name: 'Rampur Mandi Godown', c: '#9b59b6', icon: 'D' },
 };
 const PROPS = [
-  { id: 'flat', name: 'Lajpat Nagar 2BHK Flat', desc: 'Safehouse · yahan so kar game save', price: 120000, at: { x: 1400, z: 4800 }, safe: true },
-  { id: 'pent', name: 'Lutyens Kothi, Prithviraj Road', desc: 'Safehouse · Dilli ka sabse posh pata · Izzat +10', price: 650000, at: { x: -1500, z: 1700 }, safe: true, respect: 10 },
-  { id: 'hav', name: 'Mahipalpur Haveli', desc: 'Safehouse · shahi rutba · Izzat +8', price: 420000, at: { x: -9850, z: 7600 }, safe: true, respect: 8 },
-  { id: 'cafe', name: 'Chai Sutta Cafe, North Campus', desc: 'Business · roz ₹1,500 kamai', price: 80000, at: { x: -1500, z: -8300 }, income: 1500 },
-  { id: 'godown', name: 'Azadpur Mandi Godown', desc: 'Business · roz ₹4,500 · Mafia HQ', price: 250000, at: VENUE.docks, income: 4500 },
+  { id: 'flat', name: 'Model Colony 2BHK Flat', desc: 'Safehouse · yahan so kar game save', price: 120000, at: { x: -500, z: 300 }, safe: true },
+  { id: 'pent', name: 'Sonapur Heights Penthouse', desc: 'Safehouse · shehar ka sabse posh pata · Izzat +10', price: 650000, at: { x: -400, z: -330 }, safe: true, respect: 10 },
+  { id: 'hav', name: 'Rampur Haveli', desc: 'Safehouse · shahi rutba · Izzat +8', price: 420000, at: { x: -2000, z: 160 }, safe: true, respect: 8 },
+  { id: 'cafe', name: 'Chai Sutta Cafe, College Road', desc: 'Business · roz ₹1,500 kamai', price: 80000, at: { x: -330, z: -170 }, income: 1500 },
+  { id: 'godown', name: 'Rampur Mandi Godown', desc: 'Business · roz ₹4,500 · Mafia HQ', price: 250000, at: VENUE.docks, income: 4500 },
   { id: 'shop', name: 'Mall Showroom Shop', desc: 'Business · roz ₹9,000 kamai', price: 500000, at: { x: VENUE.mall.x + 30, z: VENUE.mall.z }, income: 9000 },
 ];
 const CARS = [
@@ -57,7 +57,7 @@ export const OUTFITS = [
   { id: 'polo', name: 'Polo T-shirt + Chinos', desc: 'Weekend look · golf club vibes', price: 3200, look: { top: 'shirt', tc: '#f2f0ea', pants: '#b79f78' }, charm: 3 },
   { id: 'polonavy', name: 'Navy Polo + Khaki Chinos', desc: 'Smart casual', price: 3400, look: { top: 'shirt', tc: '#1d2f55', pants: '#c8b08a' }, charm: 3 },
   { id: 'leatherbrown', name: 'Brown Leather Jacket + Black Tee', desc: 'Biker look · Izzat +2', price: 7500, look: { top: 'jacket', tc: '#4a2a18', inner: '#121214', pants: '#24262c' }, respect: 2 },
-  { id: 'linen', name: 'Linen Shirt + White Trouser', desc: 'Dilli summer special', price: 4200, look: { top: 'shirt', tc: '#cfe3ef', pants: '#ecebe4' } },
+  { id: 'linen', name: 'Linen Shirt + White Trouser', desc: 'Sonapur summer special', price: 4200, look: { top: 'shirt', tc: '#cfe3ef', pants: '#ecebe4' } },
 ];
 const GUARDS = [
   { id: 'bouncer', name: 'Bouncer (lathi/mukka)', sal: 6000, weapon: 'fists', hp: 220 },
@@ -67,16 +67,16 @@ const GUARDS = [
 ];
 export const JOBS = {
   delivery: { name: 'Delivery Rider — Jaldi Bhojan', at: VENUE.mall, pay: 700, ranks: ['Rider', 'Senior Rider', 'Team Lead'] },
-  guard: { name: 'Security Guard — Bank of Dilli', at: VENUE.bank, pay: 900, ranks: ['Guard', 'Head Guard', 'Security Officer'] },
+  guard: { name: 'Security Guard — Bank of Sonapur', at: VENUE.bank, pay: 900, ranks: ['Guard', 'Head Guard', 'Security Officer'] },
   mechanic: { name: 'Mechanic — Kabir Motors', at: POI.garage, pay: 1100, ranks: ['Helper', 'Mechanic', 'Head Mechanic'] },
   office: { name: 'NovaSoft — Nehru Place IT Tower', at: VENUE.techpark, pay: 1800, need: 'formal', ranks: ['Intern', 'Associate', 'Manager', 'Director', 'VP', 'CEO'], mul: [1, 1.6, 2.6, 4, 6.5, 14] },
 };
 export const GANGS = {
-  kaalasaap: { name: 'Kaala Saap (Okhla)', area: 'okhla', at: [4700, 8700, 1600], tc: '#1b3a1f', boss: 'Naag Bhai' },
-  bandar: { name: 'Mandi Boys (Azadpur)', area: 'azadpur', at: [-5200, -10400, 1400], tc: '#6a2c91', boss: 'Machhli' },
-  dcomp: { name: 'D-Company (Sainik Farms)', area: 'sainik', at: [-1100, 11800, 1300], tc: '#101012', boss: 'Daggun ke aadmi' },
-  thakur: { name: 'Mahipalpur Thakurs', area: 'mahipalpur', at: [-9950, 7600, 1300], tc: '#b5651d', boss: 'Thakur Ranawat' },
-  bazaar: { name: 'Chandni Chowk Bhai Log', area: 'chandnichowk', at: [600, -4650, 1100], tc: '#8b1e3f', boss: 'Pappu Kaanta' },
+  kaalasaap: { name: 'Kaala Saap (Industrial Area)', area: 'okhla', at: [1000, 200, 260], tc: '#1b3a1f', boss: 'Naag Bhai' },
+  bandar: { name: 'Mandi Boys (Rampur)', area: 'azadpur', at: [-1750, -100, 320], tc: '#6a2c91', boss: 'Machhli' },
+  dcomp: { name: 'D-Company (Daggun Farms)', area: 'sainik', at: [-2250, 420, 260], tc: '#101012', boss: 'Daggun ke aadmi' },
+  thakur: { name: 'Rampur Thakurs', area: 'mahipalpur', at: [-2050, 150, 260], tc: '#b5651d', boss: 'Thakur Ranawat' },
+  bazaar: { name: 'Sadar Bazaar Bhai Log', area: 'chandnichowk', at: [-300, 0, 300], tc: '#8b1e3f', boss: 'Pappu Kaanta' },
 };
 const DATES = [
   { id: 'zoya', name: 'Zoya', look: { g: 'f', skin: '#e6b994', hair: 'Hair_Long', hc: '#1a0f0a', top: 'jacket', tc: '#8a1538', inner: '#111', pants: '#1a1a22', shoes: '#111' }, likes: 'cars' },
@@ -134,7 +134,7 @@ export const Venues = {
       if (at(VENUE.showroom)) o.push(['Shahi Motors — Gaadi kharido / Business', () => this.showroom()]);
       if (at(VENUE.security)) o.push(['Shera Security — Bodyguard rakho', () => this.security()]);
       if (at(VENUE.rozgaar)) o.push(['Rozgaar Kendra — Naukri dhoondho', () => this.rozgaar()]);
-      if (at(VENUE.bank)) o.push(['Bank of Dilli — Khata', () => this.bank()]);
+      if (at(VENUE.bank)) o.push(['Bank of Sonapur — Khata', () => this.bank()]);
       if (at(VENUE.party)) o.push(['Jan Shakti Party — Rajneeti', () => this.politics()]);
       if (at(VENUE.haveli)) o.push(['Ranawat Haveli — Thakur se milo', () => this.haveli()]);
       if (E.job && at(JOBS[E.job].at, 5)) { const h = G.clock / 60; if (workday() && h >= 8 && h < 11 && !E.workedToday) o.push([`Duty shuru karo (${JOBS[E.job].name.split(' — ')[0]}, 9–5)`, () => this.work()]); }
@@ -163,7 +163,7 @@ export const Venues = {
       { name: 'Cinema — Movie dekho (3 ghante)', desc: 'Date ke saath jao toh pyaar +12', price: 600, buy: () => { G.ui.closeOverlay('shop'); this.movie(); } }]));
   },
   async movie() {
-    const E = eco(); await G.game.fadeTo(async () => { G.clock += 180; }, 'Movie khatam — "Dilli Express" superhit thi');
+    const E = eco(); await G.game.fadeTo(async () => { G.clock += 180; }, 'Movie khatam — "Sonapur Express" superhit thi');
     if (E.partner) this.love(E.partner, 12);
   },
   // ---------------------------------------------------------------- gym
@@ -215,7 +215,7 @@ export const Venues = {
     const v = E.love[d.id] || 0;
     const lines = v < 15 ? [[null, `"Hi… pehli baar dekha tumhe yahan. Kya karte ho?"`], ['arjun', E.job ? `Main ${JOBS[E.job].ranks[E.rank] || ''} hoon, ${JOBS[E.job].name.split(' — ')[1] || ''} mein.` : 'Sheher ki galiyon ka badshah… abhi ke liye.']]
       : v < 40 ? [[null, `"Phir mil gaye! Lagta hai kismat chahti hai."`], ['arjun', 'Ya phir main tumhe dhoondh raha tha.']]
-      : v < 70 ? [[null, `"Arjun, mujhe tumhare saath time spend karna achha lagta hai."`], ['arjun', 'Toh chalo India Gate pe long drive.']]
+      : v < 70 ? [[null, `"Arjun, mujhe tumhare saath time spend karna achha lagta hai."`], ['arjun', 'Toh chalo Gandhi Park pe long drive.']]
       : [[null, `"Sach batao — hum kya hain? Mujhe sirf 'dost' nahi rehna."`], ['arjun', 'Tum meri ho. Aur main tumhara.']];
     await G.life.talk(lines.map(([w, t]) => [w || d.name, t]));
     a.remove();
@@ -289,11 +289,11 @@ export const Venues = {
   },
   deliveryShift() {
     const E = eco(); E.workedToday = true; const self = this;
-    const drops = [VENUE.club, VENUE.bank, VENUE.realty, { x: 2160, z: 6800 }, { x: -3950, z: -4400 }, { x: 640, z: -2380 }].sort(() => Math.random() - 0.5).slice(0, 3);
+    const drops = [VENUE.club, VENUE.bank, VENUE.realty, { x: -100, z: 330, name: 'Model Colony' }, { x: 1000, z: 150, name: 'Industrial Area' }, { x: 300, z: -470, name: 'CBD' }].sort(() => Math.random() - 0.5).slice(0, 3);
     G.missions.start({ id: 'delivery', title: 'Delivery Shift', blurb: '3 order time pe pahunchao', async run(c) {
       const bike = c.car('rickshaw', VENUE.mall.x + 6, VENUE.mall.z - 14, Math.PI / 2, '#e63946'); bike.owned = true;
       let n = 0;
-      for (const d of drops) { n++; await c.goto(d.x, d.z - 6, `Order ${n}/3 pahunchao — ${d.name || 'South Delhi'}`, { radius: 8 }); G.game.addMoney(120 + Math.round(Math.random() * 80)); }
+      for (const d of drops) { n++; await c.goto(d.x, d.z - 6, `Order ${n}/3 pahunchao — ${d.name || 'Sonapur'}`, { radius: 8 }); G.game.addMoney(120 + Math.round(Math.random() * 80)); }
       G.clock = Math.max(G.clock, H(17)); self.creditDay();
       return { cash: 0, respect: 0, msg: 'Tip + salary judi' };
     } });
@@ -301,7 +301,7 @@ export const Venues = {
   // ---------------------------------------------------------------- bank
   bank() {
     const E = eco();
-    G.ui.openShop('Bank of Dilli', [
+    G.ui.openShop('Bank of Sonapur', [
       { name: `Jama karo ₹50,000 (balance ${fmt(E.bank)})`, desc: 'Roz 1% byaaj · police/hospital se safe', price: 50000, buy: () => { E.bank += 50000; } },
       { name: 'Sab jama karo', desc: 'Jeb khaali', price: 0, can: () => G.money > 0, buy: () => { E.bank += G.money; G.game.spend(G.money); } },
       { name: 'Nikalo ₹50,000', desc: '', price: 0, can: () => E.bank >= 50000, buy: () => { E.bank -= 50000; G.game.addMoney(50000, true); } },
@@ -310,12 +310,12 @@ export const Venues = {
     ]);
   },
   robBank() {
-    const p = VENUE.bank; G.missions.start({ id: 'robbank', title: 'Bank of Dilli Heist', blurb: 'Tijori khaali karo aur 5 star se bacho', async run(c) {
+    const p = VENUE.bank; G.missions.start({ id: 'robbank', title: 'Bank of Sonapur Heist', blurb: 'Tijori khaali karo aur 5 star se bacho', async run(c) {
       for (let k = 0; k < 4; k++) c.goon(p.x - 8 + k * 5, p.z + 10, 'smg', { look: 'cop', hp: 110, activate: 25, name: 'Bank Guard' });
       c.obj('Tijori tak jao'); await c.goto(p.x, p.z + 16, 'Tijori tak jao', { radius: 4, onFoot: true });
       G.police.setWanted(5); const loot = 250000 + Math.round(Math.random() * 150000);
       c.obj('5 star se bacho — police ka peecha chhudao'); await c.until(() => G.wanted === 0);
-      return { cash: loot, respect: 8, msg: 'Dilli ki sabse badi chori' };
+      return { cash: loot, respect: 8, msg: 'Sonapur ki sabse badi chori' };
     } });
   },
   // ---------------------------------------------------------------- politics
@@ -323,7 +323,7 @@ export const Venues = {
     const E = eco();
     const items = [
       { name: 'Party join karo', desc: 'Izzat 10 zaroori · party fund', price: 25000, can: () => G.respect >= 10, owned: () => E.party, buy: () => { E.party = true; G.ui.banner('RAJNEETI', 'Jan Shakti Party', 'Rally nikalo, vote jodo, chunav jeeto', false, 3.4); } },
-      { name: `Rally nikalo (${E.rallies}/3) — vote ${Math.round(E.votes)}%`, desc: 'Gaadiyon ka convoy · Mahipalpur → Saket → Dilli', price: 15000, can: () => E.party && !E.mla, buy: () => { G.ui.closeOverlay('shop'); this.rally(); } },
+      { name: `Rally nikalo (${E.rallies}/3) — vote ${Math.round(E.votes)}%`, desc: 'Gaadiyon ka convoy · Rampur → Mall Road → Sonapur', price: 15000, can: () => E.party && !E.mla, buy: () => { G.ui.closeOverlay('shop'); this.rally(); } },
       { name: 'Chunav lado — MLA', desc: E.mla ? 'Aap MLA ho' : `Jeetne ka chance ~${Math.round(clamp(E.votes + G.respect * 0.3, 5, 95))}%`, price: 50000, can: () => E.party && E.rallies >= 3 && !E.mla, owned: () => E.mla, buy: () => { G.ui.closeOverlay('shop'); this.election(); } },
     ];
     // career ladder after MLA: vikas kaam -> Mantri -> Mukhyamantri (CM)
@@ -332,7 +332,7 @@ export const Venues = {
       items.push(
         { name: `Vikas kaam: ${PJ[Math.min(pj, PJ.length - 1)]} (${pj}/5)`, desc: 'Ilaake mein kaam karao · izzat +5 · vote +6%', price: 100000, can: () => pj < 5, buy: () => { E.projects = pj + 1; G.respect = Math.min(100, G.respect + 5); E.votes = Math.min(100, (E.votes || 0) + 6); G.ui.banner('VIKAS KAAM', PJ[pj] + ' ka udghatan', `Izzat ${Math.round(G.respect)} · ${E.projects}/5 kaam`, false, 3.2); } },
         { name: 'Mantri bano (Cabinet)', desc: E.minister ? 'Aap Mantri ho — roz ₹50,000' : `MLA + 3 vikas kaam + izzat 50 (abhi ${Math.round(G.respect)})`, price: 200000, can: () => !E.minister && pj >= 3 && G.respect >= 50, owned: () => E.minister, buy: () => { E.minister = true; G.respect = Math.min(100, G.respect + 10); G.ui.banner('MANTRI BAN GAYE', 'Arjun Rathore, Grih Mantri', 'Roz ₹50,000 · safed sarkari SUV bahar khadi hai', false, 5); const P = G.player; const v = new Vehicle('suv', P.pos.x + 5, P.pos.z + 5, P.heading, '#f2f2f2'); v.owned = true; v.persistent = true; v.parked = true; E.cars.push('suv'); G.lastCar = v; } },
-        { name: 'Mukhyamantri chunav (CM)', desc: E.cm ? 'Aap Dilli ke CM ho' : `Mantri + 5 vikas kaam + izzat 70 · jeetne ka chance ~${Math.round(clamp(G.respect * 0.8 + (E.votes || 0) * 0.3, 10, 95))}%`, price: 1000000, can: () => E.minister && !E.cm && pj >= 5 && G.respect >= 70, owned: () => E.cm, buy: () => { G.ui.closeOverlay('shop'); this.cmElection(); } },
+        { name: 'Mukhyamantri chunav (CM)', desc: E.cm ? 'Aap Sonapur ke CM ho' : `Mantri + 5 vikas kaam + izzat 70 · jeetne ka chance ~${Math.round(clamp(G.respect * 0.8 + (E.votes || 0) * 0.3, 10, 95))}%`, price: 1000000, can: () => E.minister && !E.cm && pj >= 5 && G.respect >= 70, owned: () => E.cm, buy: () => { G.ui.closeOverlay('shop'); this.cmElection(); } },
       );
     }
     G.ui.openShop('Jan Shakti Party Office', items);
@@ -343,8 +343,8 @@ export const Venues = {
       const p = VENUE.party; const lead = c.car('suv', p.x, p.z - 14, Math.PI / 2, '#f4f4f4'); lead.owned = true;
       await c.goto(lead.pos.x, lead.pos.z, 'Party ki SUV mein baitho', { radius: 4 }); await c.until(() => G.player.vehicle === lead);
       const conv = []; for (let k = 1; k <= 4; k++) { const v = c.car(k % 2 ? 'suv' : 'sedan', lead.pos.x - 10 * k, lead.pos.z, Math.PI / 2, k % 2 ? '#ff9a1a' : '#1a8a3a'); v.driver = 'ai'; v.noEnter = true; const prev = k === 1 ? lead : conv[k - 2]; v.ai = new FollowDriver(v, () => prev, 9); conv.push(v); }
-      const stops = [{ x: -131, z: -5950, n: 'ISBT Kashmere Gate' }, { x: -2800, z: -3884, n: 'Karol Bagh Terminal' }, { x: 2559, z: 7117, n: 'Nehru Place Terminal' }];
-      for (const s of stops) { await c.goto(s.x, s.z, `Rally: ${s.n} pahuncho (convoy saath rakho)`, { radius: 14 }); await c.until(() => !G.player.vehicle || Math.abs(G.player.vehicle.speed) < 2); await c.say('arjun', ['Bhaiyon aur behno! Dilli ka vikas, Mahipalpur ka samman!', 'Naukri, sadak, suraksha — yahi mera vaada hai!', 'Jan Shakti — Jan ki Shakti! Vote dena mat bhoolna!'][stops.indexOf(s)]); E.votes = Math.min(80, E.votes + 9 + G.respect * 0.08); }
+      const stops = [{ x: -150, z: -540, n: 'Sonapur ISBT' }, { x: -400, z: 15, n: 'Sadar Bazaar Chowk' }, { x: -1820, z: 75, n: 'Rampur Chaupal' }];
+      for (const s of stops) { await c.goto(s.x, s.z, `Rally: ${s.n} pahuncho (convoy saath rakho)`, { radius: 14 }); await c.until(() => !G.player.vehicle || Math.abs(G.player.vehicle.speed) < 2); await c.say('arjun', ['Bhaiyon aur behno! Sonapur ka vikas, Rampur ka samman!', 'Naukri, sadak, suraksha — yahi mera vaada hai!', 'Jan Shakti — Jan ki Shakti! Vote dena mat bhoolna!'][stops.indexOf(s)]); E.votes = Math.min(80, E.votes + 9 + G.respect * 0.08); }
       E.rallies++;
       return { cash: 0, respect: 3, msg: `Vote share ${Math.round(E.votes)}%` };
     } });
@@ -363,7 +363,7 @@ export const Venues = {
       // Z+ security: 2 free commandos (no salary)
       let n = 0; while (E.guards.length < 4 && n < 2) { E.guards.push({ id: 'commando', paidTill: 1e9, zplus: true }); n++; }
       this.spawnGuards();
-      G.ui.banner('MUKHYAMANTRI', 'Arjun Rathore — Dilli ke CM', 'Roz ₹1,50,000 · Z+ security (2 commando free)', false, 6);
+      G.ui.banner('MUKHYAMANTRI', 'Arjun Rathore — Sonapur ke CM', 'Roz ₹1,50,000 · Z+ security (2 commando free)', false, 6);
     } else { E.votes = (E.votes || 0) * 0.8; G.ui.banner('CM CHUNAV HAARE', 'Party aapke saath hai', 'Izzat aur vote badhao, phir lado', true, 4); }
   },
   // ---------------------------------------------------------------- mafia + gangs
@@ -371,7 +371,7 @@ export const Venues = {
     const E = eco(); const rel = E.gangRel.thakur || 0;
     G.ui.openShop('Ranawat Haveli', [
       { name: 'Apna gang banao (Mafia raasta)', desc: G.respect >= 15 ? 'Godown property zaroori · crew rakho, turf jeeto' : 'Izzat 15 chahiye', price: 50000, can: () => G.respect >= 15 && !!E.props.godown, owned: () => E.gang, buy: () => { E.gang = true; G.ui.banner('MAFIA', 'Rathore Gang', 'Dushman gangs ke ilaake mein unke aadmi giraao — turf aapka', false, 4); } },
-      { name: `Thakur se dosti (rishta ${rel})`, desc: 'Nazrana do — Mahipalpur mein gang hamla nahi karegi', price: 20000, can: () => rel < 50, buy: () => { E.gangRel.thakur = rel + 30; } },
+      { name: `Thakur se dosti (rishta ${rel})`, desc: 'Nazrana do — Rampur mein gang hamla nahi karegi', price: 20000, can: () => rel < 50, buy: () => { E.gangRel.thakur = rel + 30; } },
     ]);
   },
   mafia() {
@@ -381,7 +381,7 @@ export const Venues = {
       { name: `Crew bharti karo (${E.crew}/6)`, desc: 'Gang member · roz ₹1,000 kharcha · saath ladega', price: 10000, can: () => E.crew < 6 && E.guards.length < 4, buy: () => { E.crew++; E.guards.push({ id: 'armed', paidTill: 1e9, crew: true }); this.spawnGuards(); } },
       { name: 'Turf status', desc: turfs, price: 0, can: () => false, buy: () => {} },
       { name: 'Hafta collection', desc: `Roz ${fmt(Object.keys(E.turf).length * 6000)} (${Object.keys(E.turf).length} ilaake)`, price: 0, can: () => false, buy: () => {} },
-      { name: E.don ? 'DILLI KA DON' : `Don banne ka raasta (${Object.keys(E.turf).length}/${Object.keys(GANGS).length})`, desc: E.don ? 'Saare turf aapke · roz ₹75,000 extra' : 'Saare gangs ke ilaake jeeto — phir poora Dilli aapka', price: 0, can: () => false, owned: () => !!E.don, buy: () => {} },
+      { name: E.don ? 'SONAPUR KA DON' : `Don banne ka raasta (${Object.keys(E.turf).length}/${Object.keys(GANGS).length})`, desc: E.don ? 'Saare turf aapke · roz ₹75,000 extra' : 'Saare gangs ke ilaake jeeto — phir poora Sonapur aapka', price: 0, can: () => false, owned: () => !!E.don, buy: () => {} },
     ]);
   },
   gangAt(x, z) { for (const [k, g] of Object.entries(GANGS)) if (Math.hypot(x - g.at[0], z - g.at[1]) < g.at[2]) return k; return null; },
@@ -406,7 +406,7 @@ export const Venues = {
     const E = eco(); if (from !== G.player && !from?.guard) return; E.gangKills[gk] = (E.gangKills[gk] || 0) + 1; E.gangRel[gk] = (E.gangRel[gk] || 0) - 10;
     if (E.gang && E.gangKills[gk] >= 8 && !E.turf[area]) {
       E.turf[area] = gk; G.respect = Math.min(100, G.respect + 6);
-      if (Object.keys(E.turf).length >= Object.keys(GANGS).length && !E.don) { E.don = true; G.respect = 100; G.ui.banner('DILLI KA DON', 'Saare ilaake ab Rathore Gang ke', 'Roz ₹75,000 extra · har gang aapko salaam karti hai', false, 6); }
+      if (Object.keys(E.turf).length >= Object.keys(GANGS).length && !E.don) { E.don = true; G.respect = 100; G.ui.banner('SONAPUR KA DON', 'Saare ilaake ab Rathore Gang ke', 'Roz ₹75,000 extra · har gang aapko salaam karti hai', false, 6); }
       else G.ui.banner('TURF JEETA', GANGS[gk].name + ' ka ilaaka ab aapka', `Roz ${fmt(6000)} hafta · ${Object.keys(E.turf).length}/${Object.keys(GANGS).length} ilaake`, false, 4);
     }
     else if (E.gang) G.ui.toast(`${GANGS[gk].name}: ${E.gangKills[gk]}/8 — turf ke liye`, 'warn');
@@ -414,14 +414,14 @@ export const Venues = {
   // ---------------------------------------------------------------- races
   raceMenu() {
     const E = eco();
-    // real Delhi routes; checkpoints every ~550 m along the shortest road path
+    // Sonapur routes; checkpoints every ~550 m along the shortest road path
     const R = [
-      { id: 'ring', name: 'Ring Road Sprint (Pragati Maidan → Ashram → Moolchand)', par: 95, via: [[1700, -250], [3300, 3900], [-100, 4500]] },
-      { id: 'grand', name: 'Grand Rally (India Gate → Connaught Place → Red Fort → wapas)', par: 230, via: [[230, 60], [-1250, -2300], [1000, -4300], [1700, -1500], [230, 60]] },
-      { id: 'nh48', name: 'NH-48 Night Run (Dhaula Kuan → Mahipalpur)', par: 110, via: [[-6400, 2200], [-9500, 6500]] },
+      { id: 'ring', name: 'Ring Road Sprint (poora shehar ghoomo)', par: 95, via: [[600, -40], [600, 470], [-600, 470], [-600, -470], [600, -470], [600, -60]] },
+      { id: 'grand', name: 'Grand Rally (Shehar → Rampur Gaon → wapas)', par: 230, via: [[0, 10], [-1820, 90], [-1960, -360], [-600, 10], [0, 10]] },
+      { id: 'nh48', name: 'NH-48 Night Run (Shehar → Airport)', par: 110, via: [[600, 0], [1560, 60], [2300, 140]] },
     ];
     for (const r of R) if (!r.pts) r.pts = racePath(r.via);
-    G.ui.openShop('Dilli Street Racing', R.map(r => ({ name: r.name, desc: `Par ${r.par}s · best ${E.raceBest[r.id] ? E.raceBest[r.id].toFixed(1) + 's' : '—'} · entry fee`, price: 1000, buy: () => { G.ui.closeOverlay('shop'); this.race(r); } })));
+    G.ui.openShop('Sonapur Street Racing', R.map(r => ({ name: r.name, desc: `Par ${r.par}s · best ${E.raceBest[r.id] ? E.raceBest[r.id].toFixed(1) + 's' : '—'} · entry fee`, price: 1000, buy: () => { G.ui.closeOverlay('shop'); this.race(r); } })));
   },
   race(r) {
     const E = eco();
@@ -492,7 +492,7 @@ export const Venues = {
   },
 };
 
-// snap every interaction point to the nearest real footpath (called after the Delhi road net loads)
+// snap every interaction point to the nearest real footpath (called after the road net loads)
 export function snapVenues() {
   const fix = (o) => { if (!o || o._snap) return; const w = walkPt(o.x, o.z); if (w) { o.x = w.x; o.z = w.z; } o._snap = 1; };
   Object.values(VENUE).forEach(fix); PROPS.forEach(p => fix(p.at)); Object.values(JOBS).forEach(j => fix(j.at));

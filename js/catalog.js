@@ -1,4 +1,4 @@
-// Indian vehicle catalogue — 120+ fictional-brand vehicles across every category seen on Delhi roads.
+// Indian vehicle catalogue — 120+ fictional-brand vehicles across every category seen on Sonapur roads.
 // Every entry maps to a model/physics "base" (body family); dimensions, power and liveries differ per entry.
 // Brands are fictional (inspired by, not copies of, real manufacturers).
 
@@ -125,7 +125,7 @@ const L = [
   ['bike_rc', 'bike', 'Kayteem RC 390', 170, { colors: [ORANGE, BLACK], acc: 19, fairing: true }],
   ['bike_ninja', 'bike', 'Kawaaki Ninja 650', 210, { colors: ['#4cc010', BLACK], acc: 21, fairing: true, hp: 55 }],
   ['bike_hayabusa', 'bike', 'Suzuka Baaz-busa 1300', 290, { colors: [BLACK, '#c8c8c8', '#203868'], acc: 25, fairing: true, len: 2.2, hp: 60 }],
-  ['bike_police', 'bike', 'PCR Motorcycle (Delhi Police)', 130, { colors: [WHITE], stripe: '#1f4fbf', acc: 14, cop: true, siren: 'police' }],
+  ['bike_police', 'bike', 'PCR Motorcycle (Sonapur Police)', 130, { colors: [WHITE], stripe: '#1f4fbf', acc: 14, cop: true, siren: 'police' }],
   // ---------------- scooters
   ['scooter_activa', 'scooter', 'Hondra Aktiva 6G', 85, { colors: [WHITE, BLACK, RED, GREY, '#2a5aa8', '#c8a870'] }],
   ['scooter_jupiter', 'scooter', 'Tejas Jupitar', 85, { colors: [WHITE, BLACK, MAROON, GREY] }],
@@ -166,17 +166,17 @@ const L = [
   ['tractor_sonalika', 'tractor', 'Sonali Sikander', 35, { colors: ['#2a6ab8'], commercial: 1 }],
   ['tractor_trolley', 'tractor', 'Swaraaj Tractor + Trolley', 30, { colors: [ORANGE, RED], trolley: true, len: 7.5, commercial: 1 }],
   // ---------------- emergency / government
-  ['police', 'police', 'Delhi Police PCR (Ertigo)', 165, { len: 4.4, wid: 1.74, h: 1.75, colors: [WHITE], stripe: '#1f4fbf', siren: 'police', cop: true, govt: true }],
-  ['police_bolero', 'suv', 'Delhi Police Bolera', 135, { len: 3.99, wid: 1.75, h: 1.88, colors: [WHITE], stripe: '#1f4fbf', siren: 'police', cop: true, govt: true }],
+  ['police', 'police', 'Sonapur Police PCR (Ertigo)', 165, { len: 4.4, wid: 1.74, h: 1.75, colors: [WHITE], stripe: '#1f4fbf', siren: 'police', cop: true, govt: true }],
+  ['police_bolero', 'suv', 'Sonapur Police Bolera', 135, { len: 3.99, wid: 1.75, h: 1.88, colors: [WHITE], stripe: '#1f4fbf', siren: 'police', cop: true, govt: true }],
   ['police_gypsy', 'suv', 'Police Jipsy', 125, { len: 4.01, wid: 1.54, h: 1.88, colors: [WHITE], stripe: '#c8202a', siren: 'police', cop: true, govt: true }],
-  ['police_innova', 'muv', 'Delhi Police Inova (VIP Escort)', 175, { len: 4.73, wid: 1.83, h: 1.8, colors: [WHITE], stripe: '#1f4fbf', siren: 'police', cop: true, govt: true }],
+  ['police_innova', 'muv', 'Sonapur Police Inova (VIP Escort)', 175, { len: 4.73, wid: 1.83, h: 1.8, colors: [WHITE], stripe: '#1f4fbf', siren: 'police', cop: true, govt: true }],
   ['army', 'army', 'Fauji Jeep (Army)', 120, { colors: ['#4b5320'], govt: true }],
   ['army_truck', 'truck', 'Shaktiman Army Truck', 80, { len: 7.5, colors: ['#4b5320'], covered: '#4b5320', govt: true }],
   ['ambulance', 'van', 'CATS Ambulance 102', 140, { len: 5.0, wid: 1.9, h: 2.3, colors: [WHITE], stripe: '#c8202a', siren: 'amb', decal: 'AMBULANCE', hp: 180 }],
   ['ambulance_omni', 'van', 'Maruvi Omni Ambulance', 110, { len: 3.37, wid: 1.4, h: 1.64, colors: [WHITE], stripe: '#c8202a', siren: 'amb', decal: 'AMBULANCE' }],
-  ['fire', 'truck', 'Delhi Fire Service Tender', 90, { len: 8, colors: ['#c8101a'], fire: true, siren: 'fire', hp: 400 }],
+  ['fire', 'truck', 'Sonapur Fire Service Tender', 90, { len: 8, colors: ['#c8101a'], fire: true, siren: 'fire', hp: 400 }],
   ['fire_small', 'tempo', 'Fire Quick Response Pickup', 110, { len: 5.0, wid: 1.7, h: 2.1, colors: ['#c8101a'], fire: true, siren: 'fire' }],
-  // ---------------- v5 additions (Delhi street list)
+  // ---------------- v5 additions (Sonapur street list)
   ['suv_tharroxx', 'suv', 'Mahavir Thaar Roxx (5-door)', 165, { len: 4.43, wid: 1.87, h: 1.92, offroad: true, colors: [BLACK, WHITE, '#7a1e1e', '#3a4a2a', '#c9a24a'] }],
   ['suv_thar3', 'suv', 'Mahavir Thaar 3-Door', 155, { len: 3.98, wid: 1.82, h: 1.9, offroad: true, colors: [BLACK, RED, '#3a4a2a', WHITE] }],
   ['suv_scorpioc', 'suv', 'Mahavir Skorpio Classic', 150, { len: 4.46, wid: 1.82, h: 1.99, colors: [BLACK, WHITE, SILVER] }],
@@ -196,8 +196,8 @@ const L = [
   ['tempo_vikram', 'rickshaw', 'Vikram 6-Seater Tempo', 70, { len: 3.6, wid: 1.5, h: 2.0, colors: ['#2a6ab8'], top: '#f2f2ee', commercial: 1 }],
   ['rickshaw_gy', 'rickshaw', 'Bajrang Hara-Peela CNG Auto', 70, { colors: ['#1f8a3a'], top: '#f2c80f', commercial: 1 }],
   ['bus_orange', 'bus', 'DTC Low-Floor (Narangi)', 80, { colors: ['#e0701f'], dtc: true, commercial: 1 }],
-  ['bus_feeder', 'bus', 'Delhi Metro Feeder Bus', 75, { len: 8, wid: 2.3, h: 2.9, colors: ['#1f8a7a'], commercial: 1 }],
-  ['bus_dd', 'bus', 'Dilli Darshan Double-Decker', 70, { len: 11, h: 4.4, colors: ['#c8202a'], dd: true, commercial: 1 }],
+  ['bus_feeder', 'bus', 'Sonapur Metro Feeder Bus', 75, { len: 8, wid: 2.3, h: 2.9, colors: ['#1f8a7a'], commercial: 1 }],
+  ['bus_dd', 'bus', 'Sonapur Darshan Double-Decker', 70, { len: 11, h: 4.4, colors: ['#c8202a'], dd: true, commercial: 1 }],
   ['bus_sleeper', 'bus', 'Volvi Sleeper Coach (AC)', 110, { len: 13.5, h: 3.7, colors: ['#f2f2ee', '#1d3a6a'], sleeper: true, commercial: 1 }],
   ['van_magic', 'van', 'Taaj Magik Van', 90, { len: 3.8, wid: 1.5, h: 1.9, colors: [WHITE, '#f2c80f'], commercial: 1 }],
   ['van_milk', 'van', 'Doodh Seva Milk Van', 100, { len: 4.6, wid: 1.8, h: 2.3, colors: [WHITE], stripe: '#1f4fbf', decal: 'DOODH', commercial: 1 }],

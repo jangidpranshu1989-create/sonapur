@@ -1,6 +1,6 @@
 import { G } from './state.js';
 import { MAPI, POI, FOOD, gpsRoute, areaAt, DISTRICT_NAME, walkPt } from './city.js';
-import { NET, META } from './delhi/net.js';
+import { NET, META } from './world/net.js';
 import { WEAPONS } from './actors.js';
 import { Input } from './input.js';
 import { Orient } from './orient.js';
@@ -11,7 +11,7 @@ const $ = (id) => document.getElementById(id);
 const fmt = (n) => '₹' + Math.round(n).toLocaleString('en-IN');
 const pad = (n) => String(n).padStart(2, '0');
 export const PORTRAIT = { arjun: './assets/p_arjun.jpg', maa: './assets/p_maa.jpg', riya: './assets/p_riya.jpg', kabir: './assets/p_kabir.jpg', meera: './assets/p_meera.jpg', daggun: './assets/p_daggun.jpg', vikram: './assets/p_vikram.jpg' };
-export const CNAME = { arjun: 'Arjun Rathore', maa: 'Savitri Rathore (Maa)', riya: 'Riya Rathore', kabir: 'Kabir "Spanner" Khan', meera: 'Meera Iyer', daggun: 'Daggun Bhau', vikram: 'Inspector Vikram Rane', goon: 'Daggun ka Aadmi', radio: 'Radio Dilli', phone: 'Phone' };
+export const CNAME = { arjun: 'Arjun Rathore', maa: 'Savitri Rathore (Maa)', riya: 'Riya Rathore', kabir: 'Kabir "Spanner" Khan', meera: 'Meera Iyer', daggun: 'Daggun Bhau', vikram: 'Inspector Vikram Rane', goon: 'Daggun ka Aadmi', radio: 'Radio Sonapur', phone: 'Phone' };
 
 export const UI = {
   init() {
@@ -59,7 +59,7 @@ export const UI = {
   // ---------------------------------------------------------- overlays
   openMap() { if (G.mode !== 'play') return; this.overlay = 'mapview'; $('mapview').classList.remove('hidden'); G.paused = true; requestAnimationFrame(() => this.drawBig()); },
   openPhone() { if (G.mode !== 'play') return; this.overlay = 'phone'; $('phone').classList.remove('hidden'); G.paused = true; this.phoneHome(); G.audio?.ui('phone'); },
-  phoneHome() { $('phone-home').classList.remove('hidden'); $('phone-app').classList.add('hidden'); const hh = Math.floor(G.clock / 60) % 24, mm = Math.floor(G.clock % 60); $('phone-clock').textContent = `${pad(hh)}:${pad(mm)}`; $('phone-date').innerHTML = `${pad(hh)}:${pad(mm)}<small>Din ${G.day} · Dilli</small>`; },
+  phoneHome() { $('phone-home').classList.remove('hidden'); $('phone-app').classList.add('hidden'); const hh = Math.floor(G.clock / 60) % 24, mm = Math.floor(G.clock % 60); $('phone-clock').textContent = `${pad(hh)}:${pad(mm)}`; $('phone-date').innerHTML = `${pad(hh)}:${pad(mm)}<small>Din ${G.day} · Sonapur</small>`; },
   openApp(a) { G.audio?.ui(); if (a === 'map') { this.closeOverlay('phone'); this.openMap(); return; } if (a === 'online') { this.closeOverlay('phone'); G.net?.open(); return; } this.tab = a; $('phone-home').classList.add('hidden'); $('phone-app').classList.remove('hidden'); $('ph-apptitle').textContent = { contacts: 'Contacts', msgs: 'Messages', levels: 'Missions', jobs: 'Kaam', radio: 'Radio', stats: 'Arjun Rathore', settings: 'Settings', credits: 'Credits', places: 'Jagah — kahan kya hai', guide: 'Kaise khelein' }[a]; this.renderPhone(); },
   openShop(title, items) { this.overlay = 'shop'; $('shop-title').textContent = title; this.shopItems = items; $('shop').classList.remove('hidden'); G.paused = true; this.renderShop(); },
   closeOverlay(id) { $(id).classList.add('hidden'); this.overlay = null; G.paused = false; G.audio?.ui(); Input.endFrame(); },
@@ -73,7 +73,7 @@ export const UI = {
       row.innerHTML = `<div><b>${it.name}</b><small>${it.desc || ''}</small></div><button class="mini-btn" ${(!can || owned) ? 'disabled' : ''}>${owned ? 'Le liya' : fmt(it.price)}</button>`;
       row.querySelector('button').addEventListener('click', async () => {
         const title = $('shop-title').textContent || 'Dukaan';
-        if (G.pay && it.price > 0 && !it.noUpi && !/^Bank of Dilli/.test(title)) {
+        if (G.pay && it.price > 0 && !it.noUpi && !/^Bank of Sonapur/.test(title)) {
           const ok = await G.pay(it.price, title); G.paused = true; if (!ok) return;
           it.buy(); if (this.overlay === 'shop') this.renderShop(); return;
         }
@@ -91,7 +91,7 @@ export const UI = {
     const bondLabel = (v) => v >= 90 ? 'Jaan se pyaara' : v >= 70 ? 'Bahut kareeb' : v >= 50 ? 'Theek-thaak' : v >= 30 ? 'Naraaz' : v > 0 ? 'Doori' : 'Ajnabi';
     const stars = (n) => '★'.repeat(n) + `<i>${'★'.repeat(3 - n)}</i>`;
     if (T === 'contacts') {
-      const ppl = [['maa', 'Maa', 'Ghar ki jaan. Raat ka khaana saath khao.'], ['riya', 'Riya (behen)', 'Subah use college chhod do.'], ['kabir', 'Kabir (dost)', 'Call karo — garage se gaadi bhej dega.'], ['meera', 'Meera Iyer', G.flags.metMeera ? 'Dilli Times. Shaam ko India Gate.' : 'Abhi mile nahi.'], ['vikram', 'Inspector Vikram', G.missions.story.find(m => m.id === 'm4')?.done ? 'Rishwatkhor. Paisa do, police hatao.' : 'Police HQ.']];
+      const ppl = [['maa', 'Maa', 'Ghar ki jaan. Raat ka khaana saath khao.'], ['riya', 'Riya (behen)', 'Subah use college chhod do.'], ['kabir', 'Kabir (dost)', 'Call karo — garage se gaadi bhej dega.'], ['meera', 'Meera Iyer', G.flags.metMeera ? 'Sonapur Times. Shaam ko Gandhi Park.' : 'Abhi mile nahi.'], ['vikram', 'Inspector Vikram', G.missions.story.find(m => m.id === 'm4')?.done ? 'Rishwatkhor. Paisa do, police hatao.' : 'Police HQ.']];
       for (const [k, n, d] of ppl) {
         const v = G.bonds[k]; const can = k !== 'meera' || G.flags.metMeera;
         h += `<div class="card"><img src="${PORTRAIT[k]}" alt="" /><div class="cinfo"><b>${n}</b><small>${d}</small>${v != null ? `<div class="cb"><i style="width:${v}%"></i></div><small class="lvl">${bondLabel(v)} · ${Math.round(v)}/100</small>` : ''}</div>${can ? `<button class="mini-btn green" data-call="${k}">Call</button>` : ''}</div>`;
@@ -135,7 +135,7 @@ export const UI = {
       h += `<div class="set-row"><span>Steering</span>${seg('steer', [['buttons', 'Buttons'], ['tilt', 'Tilt phone']])}</div>`;
       h += `<div class="set-row"><span>Driving assist (ESC/TC)</span>${seg('assist', [[true, 'On'], [false, 'Off']])}</div>`;
       h += `<div class="set-row"><span>Car camera</span>${seg('cam', [[0, 'Chase'], [1, 'Paas'], [2, 'Bonnet']])}</div>`;
-      h += `<div class="set-row"><span>Mausam</span>${seg('weather', [['live', 'Live (Dilli)'], ['dynamic', 'Badalta'], ['clear', 'Saaf'], ['rain', 'Barish'], ['storm', 'Toofan']])}</div>`;
+      h += `<div class="set-row"><span>Mausam</span>${seg('weather', [['live', 'Live (Sonapur)'], ['dynamic', 'Badalta'], ['clear', 'Saaf'], ['rain', 'Barish'], ['storm', 'Toofan']])}</div>`;
       h += `<div class="set-row"><span>Music</span>${seg('music', [[true, 'On'], [false, 'Off']])}</div>`;
       h += `<div class="set-row"><span>Awaaz (SFX)</span>${seg('sfx', [[true, 'On'], [false, 'Off']])}</div>`;
       h += `<div class="set-row"><span>FPS dikhao</span>${seg('fps', [[true, 'On'], [false, 'Off']])}</div>`;
@@ -144,7 +144,7 @@ export const UI = {
       h += `<div class="set-row"><span>Gaadi phas gayi?</span><button class="mini-btn" data-unstick="1">Seedha karo</button></div>`;
       h += `<div class="sec-t">Save code</div><div class="log">Yeh code copy karke rakh lo. Agli baar paste karke "Load" dabao — progress wapas aa jayega.<textarea class="code" id="savecode" spellcheck="false"></textarea><div style="display:flex;gap:6px;margin-top:6px"><button class="mini-btn" data-save="1">Code banao</button><button class="mini-btn alt" data-load="1">Load karo</button></div></div>`;
     } else if (T === 'credits') {
-      h += `<div class="log credits"><b>DILLI — Kingpin Ki Kahani</b><p>Engine: three.js (MIT). Textures: ambientCG (CC0). Characters &amp; animations: Quaternius (CC0). Music: OpenGameArt CC0 tracks (Legends, Make Funk, Movement, Moving Forward, Tension in the Air, Unwind, Night of the Streets, Heavy Heist, Action, Chase, Theme).</p><p>Weapon SFX by q009 (CC-BY-SA 3.0, opengameart.org). Other SFX: CC0 (Kenney / OpenGameArt).</p><p>Kahani, kirdaar aur sheher kaalpanik hain.</p></div>`;
+      h += `<div class="log credits"><b>SONAPUR — Kingpin Ki Kahani</b><p>Engine: three.js (MIT). Textures: ambientCG + Poly Haven (CC0). World &amp; vehicle models: Mint + Poly Haven (CC0). Characters: Microsoft Rocketbox (MIT) + Quaternius animations (CC0). Engine/horn/ambience sounds: Freesound + OpenGameArt (CC0). Music: OpenGameArt CC0 tracks (Legends, Make Funk, Movement, Moving Forward, Tension in the Air, Unwind, Night of the Streets, Heavy Heist, Action, Chase, Theme).</p><p>Weapon SFX by q009 (CC-BY-SA 3.0, opengameart.org). Other SFX: CC0 (Kenney / OpenGameArt).</p><p>Kahani, kirdaar aur sheher kaalpanik hain.</p></div>`;
     }
     body.innerHTML = h;
     body.querySelectorAll('[data-gps]').forEach(b => b.addEventListener('click', () => { const m = G.missions.story.find(x => x.id === b.dataset.gps); G.waypoint = { x: m.at.x, z: m.at.z }; this.toast('GPS laga diya: ' + m.title, 'ok'); this.closeOverlay('phone'); }));
@@ -169,7 +169,7 @@ export const UI = {
     const P = G.player; const lines = {
       maa: ['Beta, khaana time pe kha lena. Aur raat ko jaldi ghar aana.', 'Riya teri bahut tareef karti hai aajkal. Dhyaan rakh apna.', 'Tere Papa bhi aise hi phone karte the… bina wajah. Achha laga.'],
       riya: ['Bhaiya! Exam hai kal, dua karna.', 'Mere college ke bahar ek ajeeb gaadi khadi rehti hai… shayad kuch nahi.', 'Bhaiya Maa ke liye saree le aana na is Sunday.'],
-      meera: ['Daggun ke log mere ghar ke bahar the kal. Main theek hoon. Tum dhyaan rakho.', 'Ledger ki ek aur entry decode ki — port pe kuch bada ho raha hai.', 'India Gate pe chai? Shaam ko free hoon.'],
+      meera: ['Daggun ke log mere ghar ke bahar the kal. Main theek hoon. Tum dhyaan rakho.', 'Ledger ki ek aur entry decode ki — port pe kuch bada ho raha hai.', 'Gandhi Park pe chai? Shaam ko free hoon.'],
     };
     this.callT = this.callT || {};
     const key = who + G.day + Math.floor(G.clock / 120);

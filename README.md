@@ -1,12 +1,29 @@
-# Dilli — Kingpin Ki Kahani (Indian open-world crime game, Web + Android APK)
+# Sonapur — Kingpin Ki Kahani (Indian open-world crime game, Web + Android APK)
 
-Mobile-first, landscape, open-world action game built with Three.js (WebGL 2), set in a
-**real-scale Delhi built from OpenStreetMap data** (about 32 km × 29 km, origin at India Gate).
+Mobile-first, landscape, open-world action game built with Three.js (WebGL 2), set in **Sonapur**, a
+handcrafted fictional Indian district (about 5.6 km × 1.8 km): city, mall, CBD, colony, highway, industrial
+area, airport and Rampur village. The old OSM Delhi map was removed in v9.
 
 ## Play
 
 - **Web (browser):** [dilli-kingpin.pplx.app](https://dilli-kingpin.pplx.app). Use `?q=low|medium|high|ultra` to pick graphics.
 - **Android APK:** download the newest `Dilli-main-*.apk` from the [latest release](https://github.com/jangidpranshu1989-create/sonapur/releases/tag/latest).
+
+## v9: Handcrafted Sonapur map (IBD3D style)
+
+- **New map, no procedural buildings.** Delhi OSM data is removed. `js/world/layout.js` lays out a planned
+  city grid (MG Road, Mall Road, Station Road, colonies with galis), NH-48 to the industrial area and the
+  airport (runway, taxiways, apron, terminal, ATC, hangars, jets), and Gaon Road to Rampur village (chaupal,
+  pond, khet, kaccha raste, Daggun's farmhouse).
+- **Only ready-made models.** About 90 CC0 GLBs (Mint Indian houses, shops, temples, gurdwara, mall,
+  multiplex, hospital, station, airport kit, trees and animals, plus Poly Haven photoscanned props).
+  They are GPU-instanced with a 3-level LOD chain (about 19k, 5k and 1.1k triangles), like Unity LODGroups.
+- **Photoreal ground.** The ground is a splat-mapped surface (grass, dust, farm soil, concrete). Roads use Poly Haven 2K PBR
+  asphalt, broken village road, gravel, footpaths with kerbs, zebra crossings and junction plates.
+- **Real sounds.** Recorded engine loops are crossfaded by RPM, with throttle-driven filtering, for cars,
+  sports cars, bikes, autos and trucks. There are real horns per vehicle class, plus city and traffic
+  ambience with distant honking.
+- Credits: [assets/env/CREDITS.md](assets/env/CREDITS.md).
 
 ## v8: Free Fire / IBD3D techniques
 
@@ -29,7 +46,7 @@ Free Fire, Indian Bike Driving 3D and Indian Vehicles Simulator 3D are Unity gam
 - Merged with v6/v7 (real CC0 car models, street life, life-sim). Body fat/muscle, beard stubble, sunglasses, jump/landing phases and arm IK are ported to the Rocketbox avatars.
 - Credits: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) (MIT), [ambientCG](https://ambientcg.com) (CC0), Quaternius (CC0).
 
-## Features (v4: Delhi)
+## Features (v4, originally on the Delhi map)
 
 - **Real Delhi map:** about 295k OSM road segments with real names, classes, lane counts and one-ways.
   NH-48, Ring Road, Outer Ring Road, DND, elevated flyovers and bridges keep their real heights.
@@ -73,16 +90,6 @@ Free Fire, Indian Bike Driving 3D and Indian Vehicles Simulator 3D are Unity gam
   - gangs in Okhla, Azadpur, Mahipalpur, Chandni Chowk and Sainik Farms;
   - live Delhi weather.
 
-## Rebuilding the Delhi data
-
-```bash
-osmium extract -b 77.02,28.49,77.34,28.74 northern-zone-latest.osm.pbf -o delhi.pbf
-python3 tools/delhi/build_delhi.py delhi.pbf assets/delhi   # roads.bin, rails.bin, meta.json, t/*.bin
-python3 tools/delhi/zone_png.py assets/delhi                 # zones.png (map land-use layer)
-```
-
-Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the ODbL.
-
 ## Multiplayer architecture
 
 Serverless WebRTC mesh via [Trystero](https://github.com/dmotz/trystero) (vendored at `js/vendor/trystero.mjs`).
@@ -125,8 +132,8 @@ to the `latest` release. It is also available as a workflow artifact.
 
 - This is a WebGL game that runs on phones, not a Unity/Unreal title. Graphics are good PBR, but not GTA V level.
   Car physics is a tuned rigid-body/tyre model with visual dents. It is not BeamNG-style soft-body.
-- Buildings are procedural, built from real OSM footprints and heights. Only the listed landmarks are hand-modelled.
-  Interiors are not modelled.
+- Buildings are ready-made CC0 models, not bespoke art. Free, high-detail Indian car models are rare, so
+  cars are CC0 Mint models with Indian liveries. Shop interiors are simple.
 - All vehicle, fuel and ad brands are fictional look-alikes.
 Multiplayer is peer-to-peer. It syncs players, cars, combat, chat, time and weather, but each player's
 traffic, peds and missions run locally.

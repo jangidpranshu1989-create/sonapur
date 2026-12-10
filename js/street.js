@@ -3,7 +3,7 @@
 // Everything is spawned near the player only, capped per quality tier, and removed when far.
 import * as THREE from 'three';
 import { G } from './state.js';
-import { NET, segsAt, roadInfo, forSegsNear, otherEnd, projSeg, zoneAt } from './delhi/net.js';
+import { NET, segsAt, roadInfo, forSegsNear, otherEnd, projSeg, zoneAt } from './world/net.js';
 import { groundAt, solidAt } from './city.js';
 import { Actor, spawnPed } from './actors.js';
 import { randomLook } from './human.js';
@@ -31,7 +31,7 @@ let paperTex = null;
 function newspaperTex() {
   if (paperTex) return paperTex;
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 180; const c = cv.getContext('2d');
-  c.fillStyle = '#ece6d6'; c.fillRect(0, 0, 256, 180); c.fillStyle = '#1a1a1a'; c.font = '700 26px serif'; c.textAlign = 'center'; c.fillText('DILLI SAMACHAR', 128, 28);
+  c.fillStyle = '#ece6d6'; c.fillRect(0, 0, 256, 180); c.fillStyle = '#1a1a1a'; c.font = '700 26px serif'; c.textAlign = 'center'; c.fillText('SONAPUR SAMACHAR', 128, 28);
   c.fillRect(8, 36, 240, 2); c.font = '700 15px sans-serif'; c.fillText('Kohre se 40 trainein late', 128, 56);
   for (let col = 0; col < 3; col++) for (let l = 0; l < 12; l++) c.fillRect(10 + col * 82, 68 + l * 9, 60 + (l * 7 % 15), 3);
   c.fillStyle = '#8a8a8a'; c.fillRect(176, 66, 70, 46);
@@ -208,7 +208,7 @@ function buildTrafficCop(sc, r) {
   const st = part(g, CYL, mat('#f2f2f2'), 0, 0.17, 0, 0.6, 0.34, 0.6); part(g, CYL, mat('#d02020'), 0, 0.12, 0, 0.61, 0.08, 0.61);
   part(g, CYL, mat('#666'), 0, 1.4, -0.5, 0.03, 2.5, 0.03);
   const umb = part(g, CONE, mat('#f2f2f2', { side: THREE.DoubleSide }), 0, 2.7, -0.5, 1.1, 0.4, 1.1); umb.rotation.x = Math.PI;
-  board(g, ['DELHI TRAFFIC POLICE'], '#1d3f6e', '#ffffff', 0, 0.2, 0.62, 0.9, 0.16);
+  board(g, ['SONAPUR TRAFFIC POLICE'], '#1d3f6e', '#ffffff', 0, 0.2, 0.62, 0.9, 0.16);
   const c = sceneActor(sc, TRAFFIC_LOOK, 0, 0, 0, { role: 'traffic', dy: 0.34, extra: 'Tu is chauraahe pe duty pe hai. Challan: bina helmet 1000, red light 5000, wrong side 5000.' });
   c.dirs = []; for (const s of segsAt(sc.J.n)) { const o = otherEnd(s, sc.J.n); c.dirs.push(Math.atan2(NET.NX[o] - sc.x, NET.NZ[o] - sc.z)); }
   c.di = 0; c.anim.ik = [{ side: 'r', p: [-0.15, 1.55, 0.55] }, { side: 'l', p: [0.55, 1.35, 0.2] }];
@@ -389,7 +389,7 @@ export const Street = {
       if (ph.traffic && nCop < 1 && J.cls <= 3 && J.deg >= 3) { want.set(`cop:${J.n}`, { ty: 'cop', J, r }); nCop++; }
     }
     // shops
-    // shops stay open late (Dilli markets ~8 am - 11 pm); dukaandar always present
+    // shops stay open late (Sonapur markets ~8 am - 11 pm); dukaandar always present
     if (ph.h >= 7.5 && ph.h < 23.5) {
       const sites = shopSites(pp.x, pp.z, 110).sort((a, b) => a.d - b.d).slice(0, C.shops);
       for (const s of sites) want.set('shop:' + s.key, { ty: 'shop', s, r: hash(s.x | 0, s.z | 0) });

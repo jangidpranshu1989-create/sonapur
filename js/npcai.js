@@ -21,15 +21,15 @@ const NAMES_M = ['Ramesh', 'Suresh', 'Rajesh', 'Mukesh', 'Pappu', 'Sonu', 'Monu'
 const NAMES_F = ['Sunita', 'Pooja', 'Neha', 'Priya', 'Kavita', 'Anjali', 'Rekha', 'Simran', 'Shabnam', 'Geeta', 'Nisha', 'Meenu', 'Ritu', 'Seema'];
 const SURN = ['Sharma', 'Verma', 'Gupta', 'Singh', 'Yadav', 'Chauhan', 'Khan', 'Arora', 'Malhotra', 'Bansal', 'Jain', 'Tiwari', 'Rawat', 'Saini'];
 export const ROLES = {
-  raahgir: 'aam Dilliwala raahgir jo apne kaam se ja raha hai',
-  uncle: 'retired Dilli uncle (60+ saal), chai aur akhbaar ke shaukeen, politics aur purani Dilli ki baatein karte ho',
+  raahgir: 'aam Sonapurwala raahgir jo apne kaam se ja raha hai',
+  uncle: 'retired Sonapur uncle (60+ saal), chai aur akhbaar ke shaukeen, politics aur purani Sonapur ki baatein karte ho',
   aunty: 'mohalle ki aunty, thodi gossip pasand, bachchon aur mehngai ki baat karti ho',
   student: 'DU college student, exams, crush, part-time job aur metro ki baatein',
   dukaandar: 'dukaandar — apni dukaan ka saamaan bechte ho, mol-bhaav karte ho, customer ko "bhaiya/ji" bolte ho',
   chaiwala: 'chai ki tapri wala — "cutting chai ₹15", bun-maska, mathri; sabki khabar rakhte ho',
   golgappewala: 'golgappe/chaat ka thela wala — "bhaiya teekha ya meetha?", ₹40 ki 6 puchke, aloo tikki ₹60',
-  traffic: 'Delhi Traffic Police havaldaar — challan, helmet, seat belt, red light, lane ki baat karte ho, thode sakht par imaandaar',
-  police: 'Delhi Police beat constable — patrolling, shaq, FIR, "kya chal raha hai yahan?"',
+  traffic: 'Sonapur Traffic Police havaldaar — challan, helmet, seat belt, red light, lane ki baat karte ho, thode sakht par imaandaar',
+  police: 'Sonapur Police beat constable — patrolling, shaq, FIR, "kya chal raha hai yahan?"',
   delivery: 'Zaika food delivery rider — jaldi mein ho, rating chahiye',
   driver: 'Savaari cab/auto driver — raaste, traffic, CNG ki keemat ki baat',
   elder_reader: 'buzurg jo akhbaar padh rahe hain, aaj ki khabron par apni raay dete ho',
@@ -51,15 +51,15 @@ export function personaOf(a) {
 }
 function area(x, z) {
   let best = null, bd = 1e9; for (const p of PLACES) { const d = Math.hypot(p.at.x - x, p.at.z - z); if (d < bd) { bd = d; best = p; } }
-  return best ? (bd < 900 ? best.area : best.area + ' ke aas-paas') : 'Dilli';
+  return best ? (bd < 900 ? best.area : best.area + ' ke aas-paas') : 'Sonapur';
 }
 function clockStr() { const m = Math.floor(G.clock) % 1440; const h = Math.floor(m / 60); return `${h % 12 || 12}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'subah' : h < 17 ? 'dopahar' : h < 20 ? 'shaam' : 'raat'}`; }
 function systemPrompt(a) {
   const p = personaOf(a); const W = G.weather || {}; const temp = W.live?.temp;
-  return `Tum "Dilli GTA" game ke andar ek asli insaan jaise NPC ho. Naam: ${p.name}. Kirdaar: ${ROLES[p.role] || p.role}. ${p.extra}
-Abhi ka mood: ${p.mood}. Jagah: ${area(a.pos.x, a.pos.z)}, New Delhi. Samay: ${clockStr()}, Din ${G.day}. Mausam: ${W.label || 'saaf'}${temp != null ? `, ${Math.round(temp)}°C` : ''}.
-Player ka naam Arjun hai (Lajpat Nagar ka ladka). ${G.wanted ? `Arjun ke peeche police padi hai (${G.wanted} star) — tum thode ghabraaye ho.` : ''}
-Niyam: Hamesha Hinglish (Roman Hindi + thodi English) mein, Dilli wale lehje mein, 1-2 chhote vakya (max 35 shabd). Apne kirdaar mein raho, kabhi mat bolo ki tum AI/bot/game character ho. Galiyaan, nafrat ya 18+ baatein mat karo; agar player badtameezi kare to naraaz ho jao.
+  return `Tum "Sonapur GTA" game ke andar ek asli insaan jaise NPC ho. Naam: ${p.name}. Kirdaar: ${ROLES[p.role] || p.role}. ${p.extra}
+Abhi ka mood: ${p.mood}. Jagah: ${area(a.pos.x, a.pos.z)}, Sonapur. Samay: ${clockStr()}, Din ${G.day}. Mausam: ${W.label || 'saaf'}${temp != null ? `, ${Math.round(temp)}°C` : ''}.
+Player ka naam Arjun hai (Model Colony ka ladka). ${G.wanted ? `Arjun ke peeche police padi hai (${G.wanted} star) — tum thode ghabraaye ho.` : ''}
+Niyam: Hamesha Hinglish (Roman Hindi + thodi English) mein, Sonapur wale lehje mein, 1-2 chhote vakya (max 35 shabd). Apne kirdaar mein raho, kabhi mat bolo ki tum AI/bot/game character ho. Galiyaan, nafrat ya 18+ baatein mat karo; agar player badtameezi kare to naraaz ho jao.
 Sirf JSON lautao: {"reply":"...","mood":"khush|normal|gussa|darr","action":"none|walk_away|call_police|give_discount|follow_me"}`;
 }
 
@@ -94,13 +94,13 @@ function parseReply(text) {
 
 // ------------------------------------------------------------------ offline brain (no key)
 const OFF = {
-  hello: { raahgir: ['Namaste bhai! Bolo, kya kaam hai?', 'Haan ji? Jaldi bolo, metro pakadni hai.'], uncle: ['Jeete raho beta! Aao, chai piyoge?', 'Arre aao beta, aaj ka akhbaar dekha? Mehngai aasmaan chhoo rahi hai.'], aunty: ['Haan beta, kiske ghar se ho tum?', 'Namaste beta! Mummy kaisi hain?'], student: ['Hey bro! Kya scene hai?', 'Hi! North Campus ja rahe ho kya?'], dukaandar: ['Aao bhaiya, kya chahiye? Sab milega, sahi rate pe!', 'Aaiye ji, aaj naya maal aaya hai.'], chaiwala: ['Aao bhaiya, ek cutting chai? ₹15 ki.', 'Garam chai taiyaar hai, saath mein bun-maska?'], golgappewala: ['Aao bhaiya! Teekha ya meetha pani?', 'Golgappe khaoge? 6 ke ₹40!'], traffic: ['Haan ji, helmet kahaan hai aapka?', 'Line mein chalo bhai, red light pe ruka karo.'], police: ['Haan bhai, kya chal raha hai? Sab theek?', 'Idhar kya kar rahe ho itni raat ko?'] },
-  way: ['Seedha jaake chauraahe se left le lo, phir kisi se bhi pooch lena.', 'Arre metro le lo bhai, Dilli ka traffic kaun jheley!', 'GPS laga lo phone mein, main bhi naya hoon idhar.'],
-  food: ['Raat ko chauraahe pe golgappe wale ke paas jao, mast milte hain.', 'Subah tapri ki chai aur paranthe — Dilli ka asli swaad yahi hai!', 'Zaika app se mangwa lo bhai, 20 minute mein aa jayega.'],
+  hello: { raahgir: ['Namaste bhai! Bolo, kya kaam hai?', 'Haan ji? Jaldi bolo, metro pakadni hai.'], uncle: ['Jeete raho beta! Aao, chai piyoge?', 'Arre aao beta, aaj ka akhbaar dekha? Mehngai aasmaan chhoo rahi hai.'], aunty: ['Haan beta, kiske ghar se ho tum?', 'Namaste beta! Mummy kaisi hain?'], student: ['Hey bro! Kya scene hai?', 'Hi! College Road ja rahe ho kya?'], dukaandar: ['Aao bhaiya, kya chahiye? Sab milega, sahi rate pe!', 'Aaiye ji, aaj naya maal aaya hai.'], chaiwala: ['Aao bhaiya, ek cutting chai? ₹15 ki.', 'Garam chai taiyaar hai, saath mein bun-maska?'], golgappewala: ['Aao bhaiya! Teekha ya meetha pani?', 'Golgappe khaoge? 6 ke ₹40!'], traffic: ['Haan ji, helmet kahaan hai aapka?', 'Line mein chalo bhai, red light pe ruka karo.'], police: ['Haan bhai, kya chal raha hai? Sab theek?', 'Idhar kya kar rahe ho itni raat ko?'] },
+  way: ['Seedha jaake chauraahe se left le lo, phir kisi se bhi pooch lena.', 'Arre metro le lo bhai, Sonapur ka traffic kaun jheley!', 'GPS laga lo phone mein, main bhi naya hoon idhar.'],
+  food: ['Raat ko chauraahe pe golgappe wale ke paas jao, mast milte hain.', 'Subah tapri ki chai aur paranthe — Sonapur ka asli swaad yahi hai!', 'Zaika app se mangwa lo bhai, 20 minute mein aa jayega.'],
   how: ['Bas bhai, chal raha hai. Mehngai maar rahi hai.', 'Badhiya! Aaj mausam bhi accha hai.', 'Theek hoon ji, aap sunao?'],
   bye: ['Chalo bhai, milte hain!', 'Theek hai ji, dhyaan se jaana.', 'Ok bye, phir milenge!'],
   rude: ['Tameez se baat karo, samjhe?', 'Dimaag kharab hai kya? Chalo niklo yahan se!'],
-  def: ['Accha? Hmm... sahi baat hai bhai.', 'Arre ye to mujhe nahi pata, kisi aur se poocho.', 'Haha, tum bhi na! Aur sunao?', 'Dekho bhai, Dilli hai — yahan sab kuch hota hai.'],
+  def: ['Accha? Hmm... sahi baat hai bhai.', 'Arre ye to mujhe nahi pata, kisi aur se poocho.', 'Haha, tum bhi na! Aur sunao?', 'Dekho bhai, Sonapur hai — yahan sab kuch hota hai.'],
 };
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 function offline(a, t) {
@@ -132,8 +132,8 @@ const CSS = `
 #npcchat .hint{font-size:11px;opacity:.55;padding:0 12px 8px}
 `;
 let el = null, cur = null, busy = false;
-const ROLE_LABEL = { raahgir: 'Raahgir', uncle: 'Uncle ji', aunty: 'Aunty ji', student: 'College student', dukaandar: 'Dukaandar', chaiwala: 'Chaiwala', golgappewala: 'Golgappe wala', traffic: 'Traffic Police', police: 'Delhi Police', delivery: 'Delivery rider', driver: 'Driver', elder_reader: 'Uncle ji (akhbaar)' };
-const CHIPS = { def: ['Namaste ji!', 'Kya haal hai?', 'Yahan khaane ko kya accha milta hai?', 'India Gate ka raasta?', 'Aaj mausam kaisa hai?', 'Chalo bye!'], dukaandar: ['Namaste bhaiya!', 'Kya kya milta hai?', 'Thoda discount do na', 'Kitne ka hai?', 'Chalo bye!'], traffic: ['Namaste sir!', 'Challan kitne ka hai?', 'Raasta batao sir', 'Sorry sir, galti ho gayi'], police: ['Namaste sir!', 'Sab theek hai sir', 'FIR kahan likhwaun?', 'Koi gadbad?'], chaiwala: ['Ek cutting dena!', 'Aaj ki taaza khabar?', 'Kitne ki chai?'], golgappewala: ['Bhaiya teekha banana!', 'Ek plate aur', 'Kitne hue?'], uncle: ['Namaste uncle ji!', 'Aaj akhbaar mein kya hai?', 'Purani Dilli kaisi thi?', 'Chalo uncle, chalta hoon'] };
+const ROLE_LABEL = { raahgir: 'Raahgir', uncle: 'Uncle ji', aunty: 'Aunty ji', student: 'College student', dukaandar: 'Dukaandar', chaiwala: 'Chaiwala', golgappewala: 'Golgappe wala', traffic: 'Traffic Police', police: 'Sonapur Police', delivery: 'Delivery rider', driver: 'Driver', elder_reader: 'Uncle ji (akhbaar)' };
+const CHIPS = { def: ['Namaste ji!', 'Kya haal hai?', 'Yahan khaane ko kya accha milta hai?', 'Gandhi Park ka raasta?', 'Aaj mausam kaisa hai?', 'Chalo bye!'], dukaandar: ['Namaste bhaiya!', 'Kya kya milta hai?', 'Thoda discount do na', 'Kitne ka hai?', 'Chalo bye!'], traffic: ['Namaste sir!', 'Challan kitne ka hai?', 'Raasta batao sir', 'Sorry sir, galti ho gayi'], police: ['Namaste sir!', 'Sab theek hai sir', 'FIR kahan likhwaun?', 'Koi gadbad?'], chaiwala: ['Ek cutting dena!', 'Aaj ki taaza khabar?', 'Kitne ki chai?'], golgappewala: ['Bhaiya teekha banana!', 'Ek plate aur', 'Kitne hue?'], uncle: ['Namaste uncle ji!', 'Aaj akhbaar mein kya hai?', 'Sadar Bazaar kaisi thi?', 'Chalo uncle, chalta hoon'] };
 function ensure() {
   if (el) return el;
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);

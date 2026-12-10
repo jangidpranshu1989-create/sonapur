@@ -3,7 +3,7 @@ import { Vehicle, SPECS, pickTraffic, copCar } from './vehicle.js';
 import { Actor, spawnPed, updatePed, updateFighter } from './actors.js';
 import { isLand, groundAt, lanePt } from './city.js';
 import { clamp, angDiff, pick } from './toon.js';
-import { NET, projSeg, forSegsNear, nearestSeg, segsAt, otherEnd, canTravel, findPath, nearestNodeTo, routePts, CLS_SPEED } from './delhi/net.js';
+import { NET, projSeg, forSegsNear, nearestSeg, segsAt, otherEnd, canTravel, findPath, nearestNodeTo, routePts, CLS_SPEED } from './world/net.js';
 
 const Q = { t: 0, d: 0, px: 0, pz: 0, y: 0, s: -1, dist: 0 };
 const drivable = (s) => NET.WC[NET.SW[s]] <= 6;
@@ -116,7 +116,7 @@ export class RoadDriver {
     if (this.mode !== 'flee') for (const a of G.actors) { if (a.dead || a.vehicle) continue; const ox = a.pos.x - v.pos.x, oz = a.pos.z - v.pos.z; if (Math.abs(ox) > look || Math.abs(oz) > look) continue; const f = ox * fx + oz * fz; if (f < 0 || f > look) continue; const s = Math.abs(ox * fz - oz * fx); if (s < v.spec.wid * 0.5 + 0.6 && Math.abs(a.pos.y - v.pos.y) < 2) { const gap = f - v.spec.len / 2; if (gap < block) { block = gap; blocker = a; } } }
     if (block < 99) {
       target = Math.min(target, Math.max(0, (block - 2.5) * 1.3));
-      // Delhi driving: overtake slow blockers by swapping lane on multi-lane roads
+      // Sonapur driving: overtake slow blockers by swapping lane on multi-lane roads
       if (blocker && blocker.spec && block < 14 && NET.WLN[NET.SW[this.s]] > 1 && Math.abs(blocker.speed || 0) < cruise * 0.6) { this.laneT = (this.laneT || 0) + dt; if (this.laneT > 1.2) { this.lane = this.lane ? 0 : 1; this.laneT = 0; } }
     }
     let throttle = clamp((target - v.speed) * 0.4, -1, 1), brake = target < 0.5 && v.speed > 0.5;
@@ -217,7 +217,7 @@ export const Police = {
     if (kind === 'cop-kill') w = Math.max(w, 2);
     if (w > G.wanted) { G.wanted = w; G.heat = Math.max(G.heat, THRESH[w]); }
     G.lastSeen = G.time;
-    if (G.wanted > before) { G.ui?.toast(G.wanted === 1 ? 'Delhi Police ko khabar ho gayi!' : `Wanted level badh gaya: ${G.wanted} star`, 'warn'); G.audio?.alarm(); }
+    if (G.wanted > before) { G.ui?.toast(G.wanted === 1 ? 'Sonapur Police ko khabar ho gayi!' : `Wanted level badh gaya: ${G.wanted} star`, 'warn'); G.audio?.alarm(); }
   },
   setWanted(w) { G.wanted = w; G.heat = THRESH[w]; G.lastSeen = G.time; },
   clear() { G.wanted = 0; G.heat = 0; this.arrest = 0; },
@@ -246,7 +246,7 @@ export const Police = {
         if (r) {
           const v = new Vehicle(army ? 'army' : copCar(), r.x, r.z, r.heading); placeOnRoad(v, r); v.speed = 18; v.driver = 'ai'; v.sirenOn = !army; v.army = army;
           v.ai = new PursuitDriver(v); v.ai.police = true;
-          if (army && !this.armyTold) { this.armyTold = true; G.ui?.toast('FAUJ bulayi gayi — Delhi Cantt se Army aa rahi hai!', 'warn'); }
+          if (army && !this.armyTold) { this.armyTold = true; G.ui?.toast('FAUJ bulayi gayi — Army cantonment se fauj aa rahi hai!', 'warn'); }
         }
       }
       this.rbT = (this.rbT || 6) - dt;

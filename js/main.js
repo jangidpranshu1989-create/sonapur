@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { G, QUALITY } from './state.js';
 import { Store } from './store.js';
 import { buildCity, MAT, POI, rayWorld, WATER_Y, groundAt, walkPt } from './city.js';
-import { updateWorld } from './delhi/world.js';
-import { NET } from './delhi/net.js';
+import { updateWorld } from './world/world.js';
+import { NET } from './world/net.js';
 import { toon, OUTLINE, canvasTex, clamp, lerp, angDiff, B } from './toon.js';
 import { vehicleCollisions, Vehicle, LIGHT_MAT, TAIL_MAT, prewarmCars } from './vehicle.js';
 import { preloadModels } from './vehmodels.js';
@@ -13,8 +13,8 @@ import { loadHumanAssets } from './human.js';
 import { Actor, updateFighter, updateFriend, updateStatic, actorVsVehicles, prewarmPeds } from './actors.js';
 import { Traffic, Police, spawnCop } from './traffic.js';
 import { snapVenues } from './venues.js';
-// Tihar Jail main gate, Jail Road (snapped to the footpath after the net loads)
-let JAIL_GATE = { x: -12070, z: -1500 };
+// Zila Jail main gate, Jail Road (snapped to the footpath after the net loads)
+let JAIL_GATE = { x: -1500, z: -420 };
 import { FX } from './fx.js';
 import { Audio } from './audio.js';
 import { Input } from './input.js';
@@ -86,10 +86,10 @@ addEventListener('orientationchange', () => setTimeout(resize, 120));
 
 // ------------------------------------------------------------------ sky, light, water (photoreal)
 initRender(renderer, scene, camera);
-// Delhi is inland: the old sea plane becomes a dusty ground under-plate (the Yamuna is drawn by the tiles)
-const water = R.water; water.material = new THREE.MeshStandardMaterial({ color: '#7d7466', roughness: 1 }); water.position.y = -0.6; water.receiveShadow = false;
+// pond water (the ground shader cuts a hole where the Rampur talab is)
+const water = R.water; water.position.y = -0.3;
 
-// Delhi Metro trains running on the real OSM metro alignments near the player
+// Sonapur Metro trains running on the real OSM metro alignments near the player
 function makeTrain(colour = '#b0123a') {
   const g = new THREE.Group();
   const body = new THREE.MeshPhysicalMaterial({ color: '#d9dde2', metalness: 0.7, roughness: 0.32, clearcoat: 0.6 });
@@ -248,7 +248,7 @@ const Game = {
     for (const a of [...G.actors]) if (a.kind === 'cop') a.remove();
     G.hunger = Math.max(G.hunger, 40);
     G.mode = 'play'; fade.classList.remove('on');
-    UI.toast(`Tihar Jail se riha — Din ${G.day}. ${surrendered ? 'Surrender se saza kam hui.' : ''}`, 'ok');
+    UI.toast(`Zila Jail se riha — Din ${G.day}. ${surrendered ? 'Surrender se saza kam hui.' : ''}`, 'ok');
   },
   async respawn(kind) {
     if (kind === 'busted') { const P = G.player; G.mode = 'dead'; G.slowT = 1.2; P.anim.handsUp = true; P.anim.kneel = true; Missions.fail('Pakde gaye'); Audio.cuffs?.(); UI.banner('PAKDA GAYA', 'Police ne daboch liya', '', true, 2.2); await new Promise(r => setTimeout(r, 2200)); return this.jail(false); }
@@ -345,7 +345,7 @@ async function build() {
   }
   if (startMode === 'story') Missions.start(Missions.story[0]);
   else {
-    G.money = Math.max(G.money, 50000); G.ui?.banner('FREE ROAM', 'Dilli NCR aapka hai', 'Koi mission zaroori nahi — naukri, dukaan, gym, property, business, gang ya rally. Mission jab chaho map ke ! se shuru karo.', false, 5);
+    G.money = Math.max(G.money, 50000); G.ui?.banner('FREE ROAM', 'Sonapur NCR aapka hai', 'Koi mission zaroori nahi — naukri, dukaan, gym, property, business, gang ya rally. Mission jab chaho map ke ! se shuru karo.', false, 5);
     if (startMode === 'online') setTimeout(() => Net.open(), 600);
   }
 }
@@ -412,7 +412,7 @@ function step(dt) {
   pf('vcoll', () => vehicleCollisions(dt));
   for (const v of G.vehicles) { v.distToCam = Math.hypot(v.pos.x - cx, v.pos.z - cz); v.mesh.visible = v.distToCam < G.q.fogFar * 0.75; if (v.mesh.visible && v.setLod) v.setLod(v.distToCam > (v.model?.lodGrp ? (G.q.vlod || 45) : (G.q.lodDist || 120)) && v !== P.vehicle); }
   pf('cull', () => cullTick());
-  pf('world', () => updateWorld(dt, { position: P.vehicle ? P.vehicle.pos : P.pos })); pf('metro', () => updateMetro(dt, camera.position.x, camera.position.z));
+  pf('world', () => updateWorld(dt, camera)); pf('metro', () => updateMetro(dt, camera.position.x, camera.position.z));
   pf('fx', () => FX.update(dt)); pf('missions', () => Missions.update(dt)); pf('life', () => Life.update(dt)); pf('l5', () => { LifeSim.update(dt); Interiors.update(dt); Civic.update(dt); try { NpcAI.update(dt); Street.update(dt); Apps.update(dt); } catch (e) { if (!G._v6e) { G._v6e = 1; console.error('v6', e); } } }); pf('ui', () => UI.update(dt)); pf('audio', () => Audio.update(dt));
   updateCamera(dt);
   pf('daynight', () => dayNightTick());

@@ -1,9 +1,9 @@
 // Life-sim v5: fuel / service / mud on cars, body morph (fat / muscle), hair & beard growth,
-// DilliPay UPI (scan QR → PIN → "ting" + notification), phone camera (photo mode + gallery).
+// SonapurPay UPI (scan QR → PIN → "ting" + notification), phone camera (photo mode + gallery).
 import * as THREE from 'three';
 import { G } from './state.js';
-import { META, roadInfo, zoneAt } from './delhi/net.js';
-import { pumpFrame } from './delhi/tiles.js';
+import { META, roadInfo, zoneAt } from './world/net.js';
+import { pumpFrame } from './world/world.js';
 import { POI, FOOD, groundAt } from './city.js';
 import { Vehicle } from './vehicle.js';
 import { setHairStyle } from './human.js';
@@ -100,7 +100,7 @@ export function qrCanvas(text, size = 29) {
 function standeeTex(name) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 400; const x = c.getContext('2d');
   const g = x.createLinearGradient(0, 0, 0, 400); g.addColorStop(0, '#5f259f'); g.addColorStop(1, '#2d7ff9'); x.fillStyle = g; x.fillRect(0, 0, 256, 400);
-  x.fillStyle = '#fff'; x.font = 'bold 30px sans-serif'; x.textAlign = 'center'; x.fillText('DilliPay', 128, 42); x.font = '18px sans-serif'; x.fillText('Scan & Pay · UPI', 128, 68);
+  x.fillStyle = '#fff'; x.font = 'bold 30px sans-serif'; x.textAlign = 'center'; x.fillText('SonapurPay', 128, 42); x.font = '18px sans-serif'; x.fillText('Scan & Pay · UPI', 128, 68);
   x.fillStyle = '#fff'; x.fillRect(28, 84, 200, 200); x.drawImage(qrCanvas(name), 34, 90, 188, 188);
   x.font = 'bold 18px sans-serif'; x.fillText(name.slice(0, 20), 128, 318); x.font = '14px sans-serif'; x.fillText('BHIM · UPI · RuPay', 128, 346); x.fillText('Koi bhi UPI app', 128, 368);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
@@ -118,7 +118,7 @@ export function pay(amount, merchant = 'Dukaan', opt = {}) {
     const done = (ok) => { busy = false; G.paused = wasPaused; resolve(ok); };
     const d = panel(`<h3>${merchant}</h3><small>Bill / Payment</small><div class="amt">${fmt(amount)}</div>
       <div class="row"><button class="cash" ${G.money < amount ? 'disabled style="opacity:.4"' : ''}>Cash<br><small>jeb: ${fmt(G.money)}</small></button>
-      <button class="upi">DilliPay UPI<br><small>bank: ${fmt(bank())}</small></button></div>
+      <button class="upi">SonapurPay UPI<br><small>bank: ${fmt(bank())}</small></button></div>
       <div class="row" style="margin-top:8px"><button class="ghost">Cancel</button></div>`);
     const [bc, bu, bx] = d.querySelectorAll('button');
     bc.onclick = () => { if (G.money < amount) return; d.remove(); G.game.spend(amount); G.audio?.coin?.(); log(-amount, merchant, 'Cash'); done(true); };
@@ -133,12 +133,12 @@ async function upiFlow(amount, merchant, opt) {
   const pinOk = await pinPad(amount, merchant); if (!pinOk) { busy = false; return false; }
   const p = panel(`<div class="ok"><div style="margin:18px auto;width:42px;height:42px;border:4px solid #ffffff33;border-top-color:#4fc3ff;border-radius:50%;animation:l5spin .8s linear infinite"></div><b>Processing…</b><br><small>${merchant} · ${fmt(amount)}</small></div><style>@keyframes l5spin{to{transform:rotate(360deg)}}</style>`);
   await wait(900); p.remove();
-  if (bank() < amount) { SFX.fail(); G.ui.toast(`DilliPay: Payment fail — bank mein ${fmt(bank())} hi hain. ATM/Bank se jama karo`, 'warn'); busy = false; return false; }
+  if (bank() < amount) { SFX.fail(); G.ui.toast(`SonapurPay: Payment fail — bank mein ${fmt(bank())} hi hain. ATM/Bank se jama karo`, 'warn'); busy = false; return false; }
   addBank(-amount); G.stats && (G.stats.spent = (G.stats.spent || 0) + amount);
   const ref = 'DP' + Date.now().toString().slice(-9);
   const s = panel(`<div class="ok"><div class="tick">✓</div><b style="font-size:18px">${fmt(amount)} paid</b><br><small>${merchant} ko · UPI Ref ${ref}</small><br><small>Bank balance: ${fmt(bank())}</small><div class="row" style="margin-top:10px"><button class="ghost">Done</button></div></div>`);
   SFX.ting(); setTimeout(() => SFX.say(`${amount} rupaye ka payment safal hua`), 650);
-  G.ui.toast(`🔔 DilliPay · ${fmt(amount)} debited to ${merchant} · Ref ${ref}`, 'money');
+  G.ui.toast(`🔔 SonapurPay · ${fmt(amount)} debited to ${merchant} · Ref ${ref}`, 'money');
   log(-amount, merchant, 'UPI', ref);
   await new Promise(r => { s.querySelector('button').onclick = r; setTimeout(r, 2600); }); s.remove();
   busy = false; return true;
@@ -148,7 +148,7 @@ function log(amt, who, mode, ref = '') { const S = L5(); S.tx.unshift({ a: amt, 
 function scanner(merchant, autoAfter) {
   return new Promise((resolve) => {
     document.body.classList.add('l5cam');
-    const d = panel(`<div class="sc-top">DilliPay · QR scan karo</div><div class="vf"><i></i><img alt=""></div><div class="sc-bot"><button class="ghost">Cancel</button></div>`, 'scan');
+    const d = panel(`<div class="sc-top">SonapurPay · QR scan karo</div><div class="vf"><i></i><img alt=""></div><div class="sc-bot"><button class="ghost">Cancel</button></div>`, 'scan');
     d.querySelector('img').src = qrCanvas(merchant).toDataURL();
     const end = (v) => { clearInterval(iv); d.remove(); document.body.classList.remove('l5cam'); resolve(v); };
     d.querySelector('button').onclick = () => end(false);
@@ -159,7 +159,7 @@ function pinPad(amount, merchant) {
   const S = L5(); const setup = !S.pin;
   return new Promise((resolve) => {
     let v = '';
-    const d = panel(`<h3>${setup ? 'Naya UPI PIN banao' : 'UPI PIN daalo'}</h3><small>${merchant} · ${fmt(amount)} · Bank of Dilli ••${(G.day * 37 % 9000 + 1000)}</small><div class="pin">${'<b></b>'.repeat(4)}</div>
+    const d = panel(`<h3>${setup ? 'Naya UPI PIN banao' : 'UPI PIN daalo'}</h3><small>${merchant} · ${fmt(amount)} · Bank of Sonapur ••${(G.day * 37 % 9000 + 1000)}</small><div class="pin">${'<b></b>'.repeat(4)}</div>
       <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '✕', 0, '⌫'].map(k => `<button data-k="${k}">${k}</button>`).join('')}</div>`);
     const dots = d.querySelectorAll('.pin b');
     d.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
@@ -168,7 +168,7 @@ function pinPad(amount, merchant) {
       if (k === '⌫') v = v.slice(0, -1); else if (v.length < 4) v += k;
       dots.forEach((x, i) => x.classList.toggle('on', i < v.length));
       if (v.length === 4) setTimeout(() => {
-        if (setup) { S.pin = v; d.remove(); G.ui.toast('DilliPay: UPI PIN set ho gaya', 'ok'); resolve(true); }
+        if (setup) { S.pin = v; d.remove(); G.ui.toast('SonapurPay: UPI PIN set ho gaya', 'ok'); resolve(true); }
         else if (v === S.pin) { d.remove(); resolve(true); }
         else { SFX.fail(); v = ''; dots.forEach(x => x.classList.remove('on')); d.querySelector('h3').textContent = 'Galat PIN — dobara'; }
       }, 180);
@@ -331,7 +331,7 @@ export const Body = {
 function dayTick() {
   const S = L5(); const d = (G.day || 1) - S.lastDay; if (d <= 0) return; S.lastDay = G.day;
   for (let i = 0; i < Math.min(d, 10); i++) { S.hair = clamp(S.hair + 0.04, 0, 1); S.beard = clamp(S.beard + 0.07, 0, 1); S.fat = clamp(S.fat - 0.006, 0, 1); S.muscle = clamp(S.muscle - 0.004, 0.05, 1); }
-  if (S.hair > 0.85) G.ui.toast('Baal bahut bade ho gaye — Lajpat Nagar ke Hair Salon jao', 'warn');
+  if (S.hair > 0.85) G.ui.toast('Baal bahut bade ho gaye — Model Colony ke Hair Salon jao', 'warn');
   if (S.beard > 0.85 && S.beardOn) G.ui.toast('Daadhi jungle ban gayi hai — trim karwa lo', 'warn');
 }
 
@@ -357,7 +357,7 @@ async function service(v, g) {
   await G.game.fadeTo(async () => { v.wear = 0.02; v.hp = v.maxHp; v.burn = 0; v.l5hp = v.hp; v.dirt = Math.min(v.dirt, 0.1); G.clock += 60; }, 'Service ho rahi hai — oil, filter, brake…');
   G.ui.toast(`Service complete · ${fmt(cost)} · Engine 100%`, 'ok');
 }
-export const BARBER = { x: 1180, z: 4870, name: 'Shahi Hair Salon, Lajpat Nagar', c: '#c08cff', icon: '✂' };
+export const BARBER = { x: -250, z: 170, name: 'Shahi Hair Salon, Colony Road', c: '#c08cff', icon: '✂' };
 function barber() {
   const S = L5(); const P = (n, f) => ({ ...n, buy: f });
   G.ui.openShop('Shahi Hair Salon', [
@@ -401,7 +401,7 @@ export async function scanAndPay() {
   if (!best) {
     // still show the scanner, nothing found
     document.body.classList.add('l5cam');
-    const d = panel(`<div class="sc-top">Koi QR nahi mila — petrol pump ya khaane ke stall ke DilliPay board ke paas jao</div><div class="vf"><i></i></div><div class="sc-bot"><button class="ghost">Band karo</button></div>`, 'scan');
+    const d = panel(`<div class="sc-top">Koi QR nahi mila — petrol pump ya khaane ke stall ke SonapurPay board ke paas jao</div><div class="vf"><i></i></div><div class="sc-bot"><button class="ghost">Band karo</button></div>`, 'scan');
     await new Promise(r => { d.querySelector('button').onclick = r; setTimeout(r, 3500); }); d.remove(); document.body.classList.remove('l5cam'); return;
   }
   if (best.kind === 'f') {
@@ -446,7 +446,7 @@ function shoot() {
   const S = L5(); const fl = cam.d.querySelector('.flash'); cam.d.style.visibility = 'hidden';
   let url = '';
   try { renderFrame(); const cv = G.renderer?.domElement || document.querySelector('canvas'); const t = document.createElement('canvas'); const w = 960, h = Math.round(w * cv.height / cv.width); t.width = w; t.height = h; const x = t.getContext('2d'); x.drawImage(cv, 0, 0, w, h);
-    x.fillStyle = '#ffffffcc'; x.font = 'bold 18px sans-serif'; x.fillText(`Dilli · Din ${G.day} · ${String(Math.floor(G.clock / 60) % 24).padStart(2, '0')}:${String(Math.floor(G.clock % 60)).padStart(2, '0')}`, 16, h - 18);
+    x.fillStyle = '#ffffffcc'; x.font = 'bold 18px sans-serif'; x.fillText(`Sonapur · Din ${G.day} · ${String(Math.floor(G.clock / 60) % 24).padStart(2, '0')}:${String(Math.floor(G.clock % 60)).padStart(2, '0')}`, 16, h - 18);
     url = t.toDataURL('image/jpeg', 0.85); } catch (e) { console.warn(e); }
   cam.d.style.visibility = ''; SFX.shutter(); fl.style.transition = 'none'; fl.style.opacity = 0.9; requestAnimationFrame(() => { fl.style.transition = 'opacity .4s'; fl.style.opacity = 0; });
   if (url) { PHOTOS.unshift({ url, d: G.day }); if (PHOTOS.length > 16) PHOTOS.length = 16; S.shots++; G.ui.toast('Photo Gallery mein save ho gayi', 'ok'); if (S.shots === 1) G.respect = (G.respect || 0) + 1; }
@@ -463,7 +463,7 @@ function injectApps() {
   const ic = (id, label, bg, svg) => { const b = document.createElement('button'); b.className = 'app-ic'; b.dataset.l5 = id; b.innerHTML = `<span style="background:${bg}"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${svg}</svg></span><small>${label}</small>`; grid.prepend(b); b.addEventListener('click', () => { G.audio?.ui?.(); openL5App(id); }); };
   ic('life', 'Meri Life', '#ff6b35', '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/>');
   ic('cam', 'Camera', '#3a3a3c', '<path d="M4 8h3l2-2h6l2 2h3v11H4Z"/><circle cx="12" cy="13" r="3.5"/>');
-  ic('pay', 'DilliPay', 'linear-gradient(135deg,#5f259f,#2d7ff9)', '<path d="M5 7h14v10H5zM5 11h14M8 15h3"/>');
+  ic('pay', 'SonapurPay', 'linear-gradient(135deg,#5f259f,#2d7ff9)', '<path d="M5 7h14v10H5zM5 11h14M8 15h3"/>');
 }
 function appShell(title, html) {
   $('phone-home').classList.add('hidden'); $('phone-app').classList.remove('hidden'); $('ph-apptitle').textContent = title; G.ui.tab = 'l5';
@@ -473,7 +473,7 @@ export function openL5App(id) {
   const S = L5();
   if (id === 'cam') { openCamera(); return; }
   if (id === 'pay') {
-    const b = appShell('DilliPay UPI', `<small>Bank of Dilli · UPI ID arjun@dillipay</small><div class="l5bal">${fmt(bank())}</div>
+    const b = appShell('SonapurPay UPI', `<small>Bank of Sonapur · UPI ID arjun@dillipay</small><div class="l5bal">${fmt(bank())}</div>
       <div class="l5btns"><button class="mini-btn" data-a="scan">QR Scan & Pay</button><button class="mini-btn" data-a="add">Cash → Bank ₹5,000</button><button class="mini-btn" data-a="wd">Bank → Cash ₹5,000</button><button class="mini-btn" data-a="pin">${S.pin ? 'PIN badlo' : 'PIN set karo'}</button></div>
       <b>Transactions</b><div class="l5list">${S.tx.length ? S.tx.slice(0, 20).map(t => `<div><span>${t.w}<br><small>${t.m} · Din ${t.d} ${String(Math.floor(t.t / 60) % 24).padStart(2, '0')}:${String(t.t % 60).padStart(2, '0')}</small></span><b style="color:${t.a < 0 ? '#ff8a8a' : '#6fe39b'}">${t.a < 0 ? '−' : '+'}${fmt(Math.abs(t.a))}</b></div>`).join('') : '<div>Abhi koi transaction nahi</div>'}</div>`);
     b.querySelector('[data-a=scan]').onclick = () => scanAndPay();
@@ -497,7 +497,7 @@ export function openL5App(id) {
       <div><span>Court case</span><b>${k ? k.status : 'Koi nahi'}</b></div>
       <div><span>FIR darj</span><b>${S.fir.length}</b></div>
       <div><span>Photos</span><b>${S.shots}</b></div></div>
-      <p><small>Tip: Street food/fast food se fat badhta hai, daudne aur gym se ghat-ta hai. Baal-daadhi roz badhte hain — Shahi Hair Salon (Lajpat Nagar). Petrol pump par DilliPay QR board scan karke pay karo.</small></p>`);
+      <p><small>Tip: Street food/fast food se fat badhta hai, daudne aur gym se ghat-ta hai. Baal-daadhi roz badhte hain — Shahi Hair Salon (Model Colony). Petrol pump par SonapurPay QR board scan karke pay karo.</small></p>`);
   }
 }
 

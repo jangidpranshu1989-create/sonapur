@@ -445,7 +445,7 @@ function buildTwoWheeler({ s, color, body, add, paints, wheels, LIGHT_MAT, TAIL_
   // fender
   add(new THREE.TorusGeometry(wr + 0.04, 0.03, 4, 10, Math.PI * 0.7).rotateY(Math.PI / 2).rotateX(0.3).translate(0, wr, wb / 2), CM.trim, false);
 }
-// ------------------------------------------------------------------ e-rickshaw (Delhi "toto")
+// ------------------------------------------------------------------ e-rickshaw (Sonapur "toto")
 function buildErick({ s, color, body, add, paints, wheels, LIGHT_MAT, TAIL_MAT, grp }) {
   const W = s.wid, L = s.len, H = s.h; const pm = paintMat(color);
   paints.push(add(RB(W, 0.3, L * 0.7, 0, 0.45, -L * 0.1, 0.06), pm));
@@ -518,12 +518,12 @@ function buildTruck({ s, color, body, add, paints, glasses, wheels, LIGHT_MAT, T
     paints.push(add(RB(W, H - 0.9, bedL + cabL * 0.4, 0, 0.9 + (H - 0.9) / 2, bedZ + cabL * 0.2, 0.12, 3), pm));
     const gr = []; for (const sx of [-1, 1]) { for (let z = -bedL / 2 + 0.5; z < bedL / 2; z += 1.1) { gr.push(RB(0.03, 0.55, 0.8, sx * (W / 2 + 0.01), H - 0.8, bedZ + z, 0.01)); for (let k = 0; k < 4; k++) gr.push(RB(0.05, 0.03, 0.8, sx * (W / 2 + 0.03), H - 1.0 + k * 0.14, bedZ + z, 0.01)); } }
     add(merge(gr), CM.trim, false); add(new THREE.CylinderGeometry(0.22, 0.28, 0.4, 10).translate(0, H + 0.2, bedZ + bedL * 0.25), CM.trim); add(new THREE.CylinderGeometry(0.06, 0.06, 1.4, 8).rotateX(Math.PI / 2).translate(0, H + 0.35, bedZ + bedL * 0.25 + 0.7), CM.chrome, false);
-    for (const sx of [-1, 1]) add(new THREE.PlaneGeometry(2.6, 0.4).rotateY(sx * Math.PI / 2).translate(sx * (W / 2 + 0.03), 1.4, bedZ), decalMat('DELHI POLICE', '#ffffff'), false);
+    for (const sx of [-1, 1]) add(new THREE.PlaneGeometry(2.6, 0.4).rotateY(sx * Math.PI / 2).translate(sx * (W / 2 + 0.03), 1.4, bedZ), decalMat('SONAPUR POLICE', '#ffffff'), false);
   }
   else if (s.tipper) { paints.push(add(RB(W, 1.1, bedL, 0, 1.55, bedZ, 0.05), pm)); add(RB(W * 0.92, 0.5, bedL * 0.94, 0, 1.95, bedZ, 0.2), paintMat('#7a5a3a')); }
   else if (s.box) { paints.push(add(RB(W, H - 1.0, bedL, 0, 1.0 + (H - 1.0) / 2, bedZ, 0.06), paintMat(s.box))); }
   else if (s.covered) { paints.push(add(RB(W, 1.0, bedL, 0, 1.4, bedZ, 0.04), pm)); const cv = add(new THREE.CylinderGeometry(W / 2, W / 2, bedL, 14, 1, true, -Math.PI / 2, Math.PI).rotateZ(0).rotateX(Math.PI / 2).translate(0, 1.9, bedZ), paintMat(typeof s.covered === 'string' ? s.covered : '#3a5a3a')); cv.material.side = THREE.DoubleSide; }
-  else if (s.fire) { paints.push(add(RB(W, 1.6, bedL, 0, 1.75, bedZ, 0.08), pm)); add(RB(W * 0.3, 0.12, bedL * 1.05, 0, 2.7, bedZ + 0.3, 0.03), CM.chrome); for (let z = -bedL / 2; z < bedL / 2; z += 0.4) add(RB(W * 0.3, 0.04, 0.05, 0, 2.72, bedZ + z, 0.01), CM.chrome, false); for (const sx of [-1, 1]) add(RB(0.02, 0.24, bedL * 0.9, sx * (W / 2 + 0.01), 1.4, bedZ, 0.01), paintMat('#f2f2ee'), false); for (const sx of [-1, 1]) add(new THREE.PlaneGeometry(bedL * 0.6, 0.4).rotateY(sx * Math.PI / 2).translate(sx * (W / 2 + 0.02), 2.0, bedZ), decalMat('DELHI FIRE SERVICE', '#ffffff'), false); }
+  else if (s.fire) { paints.push(add(RB(W, 1.6, bedL, 0, 1.75, bedZ, 0.08), pm)); add(RB(W * 0.3, 0.12, bedL * 1.05, 0, 2.7, bedZ + 0.3, 0.03), CM.chrome); for (let z = -bedL / 2; z < bedL / 2; z += 0.4) add(RB(W * 0.3, 0.04, 0.05, 0, 2.72, bedZ + z, 0.01), CM.chrome, false); for (const sx of [-1, 1]) add(RB(0.02, 0.24, bedL * 0.9, sx * (W / 2 + 0.01), 1.4, bedZ, 0.01), paintMat('#f2f2ee'), false); for (const sx of [-1, 1]) add(new THREE.PlaneGeometry(bedL * 0.6, 0.4).rotateY(sx * Math.PI / 2).translate(sx * (W / 2 + 0.02), 2.0, bedZ), decalMat('SONAPUR FIRE SERVICE', '#ffffff'), false); }
   else {
     // classic open lorry with painted wooden sides + tarpaulin load
     const art = s.painted ? truckArtMat(color) : pm;
@@ -655,10 +655,10 @@ function buildBus(s, color, body, add, paints, glasses, wheels, LIGHT_MAT, TAIL_
   add(RB(W * 0.9, 1.3, 0.05, 0, 2.15, L / 2 - 0.0, 0.03), CM.glass, false);
   add(RB(W * 0.7, 0.3, 0.05, 0, 2.95, L / 2 + 0.01, 0.02), CM.trim, false); // destination board
   add(new THREE.PlaneGeometry(W * 0.66, 0.26).translate(0, 2.95, L / 2 + 0.04), busBoard(s), false);
-  if (s.dd) { paints.push(add(RB(W * 0.995, 0.35, L * 0.998, 0, 2.98, 0, 0.04), cream)); const g2 = add(RB(W * 0.98, 0.85, L * 0.97, 0, 3.55, 0, 0.06), CM.glass); glasses.push(g2); const p2 = []; for (let z = -L / 2 + 0.6; z < L / 2 - 0.4; z += 1.25) for (const sx of [-1, 1]) p2.push(RB(0.04, 0.85, 0.12, sx * W * 0.495, 3.55, z, 0.01)); add(merge(p2), pm, false); for (const sx of [-1, 1]) add(new THREE.PlaneGeometry(L * 0.5, 0.34).rotateY(sx * Math.PI / 2).translate(sx * (W / 2 + 0.02), 1.3, 0), decalMat('DILLI DARSHAN', '#ffffff'), false); }
+  if (s.dd) { paints.push(add(RB(W * 0.995, 0.35, L * 0.998, 0, 2.98, 0, 0.04), cream)); const g2 = add(RB(W * 0.98, 0.85, L * 0.97, 0, 3.55, 0, 0.06), CM.glass); glasses.push(g2); const p2 = []; for (let z = -L / 2 + 0.6; z < L / 2 - 0.4; z += 1.25) for (const sx of [-1, 1]) p2.push(RB(0.04, 0.85, 0.12, sx * W * 0.495, 3.55, z, 0.01)); add(merge(p2), pm, false); for (const sx of [-1, 1]) add(new THREE.PlaneGeometry(L * 0.5, 0.34).rotateY(sx * Math.PI / 2).translate(sx * (W / 2 + 0.02), 1.3, 0), decalMat('SONAPUR DARSHAN', '#ffffff'), false); }
   if (s.sleeper) { paints.push(add(RB(W * 0.995, 0.5, L * 0.998, 0, 3.05, 0, 0.04), pm)); for (const sx of [-1, 1]) { for (let z = -L / 2 + 1; z < L / 2 - 1.2; z += 1.6) add(RB(0.03, 0.3, 1.3, sx * (W / 2 + 0.005), 3.05, z, 0.02), CM.glass, false); add(new THREE.PlaneGeometry(L * 0.45, 0.4).rotateY(sx * Math.PI / 2).translate(sx * (W / 2 + 0.02), 1.3, -L * 0.05), decalMat('AC SLEEPER', '#1d3a6a'), false); } }
   if (s.school) for (const sx of [-1, 1]) add(new THREE.PlaneGeometry(L * 0.5, 0.36).rotateY(sx * Math.PI / 2).translate(sx * (W / 2 + 0.02), 1.4, 0), decalMat('SCHOOL BUS', '#5a2a10'), false);
-  if (s.dtc) for (const sx of [-1, 1]) add(new THREE.PlaneGeometry(2.2, 0.4).rotateY(sx * Math.PI / 2).translate(sx * (W / 2 + 0.02), 1.3, L * 0.12), decalMat('DTC', '#ffffff'), false);
+  if (s.dtc) for (const sx of [-1, 1]) add(new THREE.PlaneGeometry(2.2, 0.4).rotateY(sx * Math.PI / 2).translate(sx * (W / 2 + 0.02), 1.3, L * 0.12), decalMat('STC', '#ffffff'), false);
   add(RB(0.6, 0.14, 0.03, 0, 0.62, -L / 2 - 0.02, 0.01), plateMat(s), false);
   add(RB(W * 0.96, 0.3, 0.2, 0, 0.45, L / 2 - 0.05, 0.08), CM.trim); add(RB(W * 0.96, 0.3, 0.2, 0, 0.45, -L / 2 + 0.05, 0.08), CM.trim);
   for (const sx of [-1, 1]) { add(RB(0.32, 0.18, 0.05, sx * (W / 2 - 0.3), 0.85, L / 2 + 0.01, 0.04), LIGHT_MAT, false); add(RB(0.25, 0.3, 0.05, sx * (W / 2 - 0.25), 1.0, -L / 2 - 0.01, 0.04), TAIL_MAT, false); }
@@ -667,7 +667,7 @@ function buildBus(s, color, body, add, paints, glasses, wheels, LIGHT_MAT, TAIL_
 }
 
 const boardCache = new Map();
-const ROUTES = ['534 Anand Vihar', '764 Nehru Place', '423 Mehrauli', '901 Rohini', '522 Badarpur', '0-181 Mudrika', '620 ISBT', '729 Uttam Nagar', '33 Kashmere Gate', '502 Saket'];
+const ROUTES = ['534 Anand Vihar', '764 Nehru Place', '423 Mehrauli', '901 Rohini', '522 Badarpur', '0-181 Mudrika', '620 ISBT', '729 Uttam Nagar', '33 Kashmere Gate', '502 Mall Road'];
 function busBoard(s) {
   const r = ROUTES[(Math.random() * ROUTES.length) | 0]; if (boardCache.has(r)) return boardCache.get(r);
   const c = document.createElement('canvas'); c.width = 256; c.height = 40; const x = c.getContext('2d'); x.fillStyle = '#111'; x.fillRect(0, 0, 256, 40);

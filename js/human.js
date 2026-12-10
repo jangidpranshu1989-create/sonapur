@@ -59,7 +59,7 @@ export function randomLook(seed) {
   const hw = AVATARS[av].hw;
   return {
     g: 'm', av, skin, tint, tintAmt: 0.3 + r() * 0.4, top: av === 'Male_Adult_15' ? 'kurta' : 'shirt', build: 0.95 + r() * 0.12,
-    // Delhi street mix: Sikh pagdi, Gandhi topi, gamchha
+    // Sonapur street mix: Sikh pagdi, Gandhi topi, gamchha
     hat: hw ? null : (() => { const h = r(); return h < 0.16 ? 'turban' : h < 0.24 ? 'topi' : h < 0.3 ? 'skullcap' : null; })(),
     hatC: pick(r, ['#e8a020', '#1f3f8a', '#c8202a', '#f2f2ee', '#2a2a2a', '#d86a90', '#2f6a3a']),
     gamchha: r() < 0.1,

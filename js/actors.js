@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { makeHuman, animHuman, randomLook, LOOKS } from './human.js';
 import { G } from './state.js';
 import { groundAt, collideWorld, railClamp, rayWorld, isLand, WATER_Y, BOUNDS } from './city.js';
-import { NET, nearestSeg, projSeg, segsAt } from './delhi/net.js';
+import { NET, nearestSeg, projSeg, segsAt } from './world/net.js';
 import { clamp, angDiff } from './toon.js';
 
 export const WEAPONS = {

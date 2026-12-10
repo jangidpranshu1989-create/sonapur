@@ -2,7 +2,7 @@
 // and AI Settings (NPC brain key). Delivery riders and cabs physically drive to the player on the road network.
 import * as THREE from 'three';
 import { G } from './state.js';
-import { NET } from './delhi/net.js';
+import { NET } from './world/net.js';
 import { groundAt } from './city.js';
 import { Vehicle } from './vehicle.js';
 import { RoadDriver, laneSpawnNear } from './traffic.js';
@@ -67,7 +67,7 @@ function releaseVehicle(v) { if (!v || v.removed) return; v.persistent = false; 
 function openZaika(rest = null) {
   if (J.food) { const f = J.food; const b = shell('Zaika', `<div class="hd zk">Order chal raha hai</div><div class="row"><span>${f.item}<br><small>${f.rest} · rider ${f.rider}</small></span><b>${f.stage}</b></div><p><small>Rider seedha aapki location par aa raha hai. Peeche track bar dekho.</small></p>`); return; }
   if (!rest) {
-    shell('Zaika — khana mangao', `<div class="hd zk">Zaika</div><small>Dilli ke best restaurants · ghar tak delivery</small>` +
+    shell('Zaika — khana mangao', `<div class="hd zk">Zaika</div><small>Sonapur ke best restaurants · ghar tak delivery</small>` +
       RESTS.map((r, i) => `<button class="row" data-r="${i}"><span>${r.n}<br><small>${r.c} · ${(20 + i * 4)}-${(30 + i * 4)} min</small></span><span class="pill">★ ${r.r}</span></button>`).join(''));
     $('phone-body').querySelectorAll('[data-r]').forEach(b => b.onclick = () => openZaika(RESTS[+b.dataset.r]));
     return;
