@@ -1,0 +1,68 @@
+name: Build Godot 4.7.2 edition
+
+on:
+  push:
+    branches: [main]
+    paths: ['godot/**', '.github/workflows/godot-build.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.7.2
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup templates + debug keystore
+        run: |
+          mkdir -p ~/.local/share/godot/export_templates
+          if [ -d /root/.local/share/godot/export_templates/4.7.2.stable ] && [ "$HOME" != "/root" ]; then
+            cp -r /root/.local/share/godot/export_templates/4.7.2.stable ~/.local/share/godot/export_templates/
+            mkdir -p ~/.config && cp -r /root/.config/godot ~/.config/ 2>/dev/null || true
+          fi
+          keytool -genkeypair -v -keystore /tmp/debug.keystore -storepass android -alias androiddebugkey \
+            -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=/tmp/debug.keystore" >> $GITHUB_ENV
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> $GITHUB_ENV
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> $GITHUB_ENV
+          mkdir -p build/windows build/linux build/android build/web
+      - name: Import (desktop textures, 2K VRAM + mipmaps)
+        working-directory: godot
+        run: |
+          python3 tools/tex_import.py desktop || true
+          godot --headless --path . --import || true
+      - name: Export Windows + Linux
+        working-directory: godot
+        run: |
+          godot --headless --path . --export-release "Windows" ../build/windows/Sonapur.exe
+          godot --headless --path . --export-release "Linux" ../build/linux/Sonapur.x86_64
+          cd ../build && zip -qr Sonapur-Godot-Windows.zip windows && tar czf Sonapur-Godot-Linux.tar.gz linux
+      - name: Export Android (1K textures, Mobile renderer)
+        continue-on-error: true
+        working-directory: godot
+        run: |
+          python3 tools/tex_import.py mobile
+          godot --headless --path . --import || true
+          godot --headless --path . --export-debug "Android" ../build/android/Sonapur-Godot.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sonapur-Godot
+          if-no-files-found: warn
+          path: |
+            build/Sonapur-Godot-Windows.zip
+            build/Sonapur-Godot-Linux.tar.gz
+            build/android/Sonapur-Godot.apk
+      - name: Publish to "godot-latest" release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: godot-latest
+          name: Sonapur Godot 4.7.2 (latest build)
+          prerelease: true
+          fail_on_unmatched_files: false
+          files: |
+            build/Sonapur-Godot-Windows.zip
+            build/Sonapur-Godot-Linux.tar.gz
+            build/android/Sonapur-Godot.apk

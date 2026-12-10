@@ -1,4 +1,4 @@
-# Sonapur — Kingpin Ki Kahani (Indian open-world crime game, Web + Android APK)
+# Sonapur — Kingpin Ki Kahani (Indian open-world crime game: Godot 4.7.2 + classic Three.js)
 
 Mobile-first, landscape, open-world action game built with Three.js (WebGL 2), set in **Sonapur**, a
 handcrafted fictional Indian district (about 5.6 km × 1.8 km): city, mall, CBD, colony, highway, industrial
@@ -6,8 +6,62 @@ area, airport and Rampur village. The old OSM Delhi map was removed in v9.
 
 ## Play
 
-- **Web (browser):** [dilli-kingpin.pplx.app](https://dilli-kingpin.pplx.app). Use `?q=low|medium|high|ultra` to pick graphics.
-- **Android APK:** download the newest `Dilli-main-*.apk` from the [latest release](https://github.com/jangidpranshu1989-create/sonapur/releases/tag/latest).
+- **Godot edition, web:** [dilli-kingpin.pplx.app](https://dilli-kingpin.pplx.app). The browser build uses Godot's Compatibility (WebGL 2) renderer and is about 150 MB on first load.
+- **Godot edition, Windows / Linux / Android APK:** download from the [godot-latest release](https://github.com/jangidpranshu1989-create/sonapur/releases/tag/godot-latest). The `.github/workflows/godot-build.yml` workflow builds these files.
+- **Classic Three.js edition:** [dilli-kingpin.pplx.app/classic/](https://dilli-kingpin.pplx.app/classic/). The APK is in the [latest release](https://github.com/jangidpranshu1989-create/sonapur/releases/tag/latest). Use `?q=low|medium|high|ultra` to pick graphics.
+
+## v10: Godot 4.7.2 photoreal edition (`godot/`)
+
+The game is rebuilt in Godot 4.7.2 (latest stable). It uses the same handcrafted Sonapur map, which `godot/data/`
+exports from the v9 layout.
+
+- **Renderer.**
+  - PC uses Forward+, with Mobile on Android and Compatibility on the web.
+  - TAA (High/Ultra) plus MSAA (2x on Medium, 4x on High/Ultra) and screen-space roughness limiting.
+  - Directional shadows are 2048/4096/4096/8192 px from Low to Ultra, with Soft High filtering.
+- **WorldEnvironment (`scripts/env.gd`).**
+  - AgX tonemap, SDFGI, SSAO, SSIL and SSR.
+  - Volumetric fog, with volumetric-fog energy on the sun.
+  - Glow in Softlight mode.
+  - CameraAttributesPractical with auto exposure and far DOF.
+  - Procedural sky shader with clouds and stars, and a full day/night cycle with a moon.
+- **Quality tiers.** Low, Medium, High and Ultra can be picked in game (Graphics button / F2) or with `--q=`.
+  SSR, SSIL and volumetric fog are on from High. SDFGI and DOF are Ultra only. PC defaults to High, Android to Medium and the web to Low.
+- **PBR.**
+  - Poly Haven 2K maps (albedo, normal, roughness), with mipmaps and VRAM compression (BPTC/S3TC on PC, ETC2/ASTC on Android).
+  - The missing mipmaps were the cause of distant pixel shimmer.
+  - `tools/tex_import.py` switches texture profiles: desktop is 2K, mobile and web are 1K.
+- **World.**
+  - 4,400 placed CC0 models drawn with MultiMesh per 300 m chunk, with visibility ranges.
+  - The splat-mapped ground uses a custom shader.
+  - Road meshes come from the planned network, with a footpath collider.
+  - The pond uses a water shader.
+  - At night there is a pooled street-lamp system of 24 shadowless OmniLights that follows the player.
+- **Characters.**
+  - Microsoft Rocketbox realistic avatars (MIT) with mocap animations.
+  - Animations are retargeted at runtime (`scripts/anims.gd`) into an AnimationTree.
+  - A BlendSpace1D blends idle, walk, fast walk, jog, run and sprint. There are also jump, drive, swim and sit states.
+  - Pedestrians walk the footpaths.
+- **Vehicles.**
+  - 35 catalogue vehicles: hatchbacks, sedans, SUVs, autos, bikes, buses, trucks.
+  - Each is a VehicleBody3D with 4 raycast wheels and PBR paint (ORM plus clearcoat).
+  - Headlights and tail lights, opening driver door, bike lean.
+  - Engine-loop crossfade by RPM, plus horns.
+  - AI traffic drives on the left with car following and honking, and streams within 460 m.
+- **HUD.**
+  - Money, clock, zone and road name, speedometer, rotating minimap.
+  - On-screen joystick, look pad and buttons on touch screens.
+- **Controls.** WASD move/drive, Shift run, Space jump/handbrake, F enter/exit, H horn, V camera
+  (chase, far, first person), T headlights, F2 graphics.
+- **Run locally.** Open `godot/project.godot` in Godot 4.7.2 and press F5.
+
+### Godot edition: honest limits
+
+- The browser build cannot use SDFGI, SSR, SSIL or volumetric fog (Compatibility renderer). Android uses the Mobile renderer with these effects off.
+- LightmapGI is not baked yet. Baking needs a real GPU, and the build machine only had a software rasterizer.
+- Story missions, phone, life-sim and multiplayer from the Three.js edition are not ported yet. They stay
+  available in the classic edition.
+- During development the game was rendered only on a software GPU (llvmpipe, 1–2 FPS), so frame-rate tuning on real phones is still pending.
 
 ## v9: Handcrafted Sonapur map (IBD3D style)
 

@@ -1,0 +1,1 @@
+- NotoSans-Regular.ttf: Google Noto Sans, SIL Open Font License 1.1
