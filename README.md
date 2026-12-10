@@ -28,9 +28,9 @@ exports from the v9 layout.
 - **Quality tiers.** Low, Medium, High and Ultra can be picked in game (Graphics button / F2) or with `--q=`.
   SSR, SSIL and volumetric fog are on from High. SDFGI and DOF are Ultra only. PC defaults to High, Android to Medium and the web to Low.
 - **PBR.**
-  - Poly Haven 2K maps (albedo, normal, roughness), with mipmaps and VRAM compression (BPTC/S3TC on PC, ETC2/ASTC on Android).
+  - Poly Haven 2K maps (albedo, normal, roughness), with mipmaps. PC uses VRAM compression (BPTC/S3TC). Android and web use 1K lossy WebP to keep the downloads small (APK about 133 MB, web about 150 MB).
   - The missing mipmaps were the cause of distant pixel shimmer.
-  - `tools/tex_import.py` switches texture profiles: desktop is 2K, mobile and web are 1K.
+  - `tools/tex_import.py` switches texture profiles, and `tools/mesh_import.py lite` turns off LOD and shadow-mesh generation for the smaller builds.
 - **World.**
   - 4,400 placed CC0 models drawn with MultiMesh per 300 m chunk, with visibility ranges.
   - The splat-mapped ground uses a custom shader.
